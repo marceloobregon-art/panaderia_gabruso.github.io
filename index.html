@@ -4,22 +4,32 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gabruso Panadería | Pan y postres artesanales en Huánuco</title>
-  <meta name="description" content="Catálogo de panificados y postres artesanales de Gabruso Panadería, en Santa María del Valle, Huánuco. Arma tu pedido y envíalo por WhatsApp.">
-  <meta name="theme-color" content="#221915">
+  <meta name="description" content="Tienda online de Gabruso Panadería, en Santa María del Valle, Huánuco. Elige del catálogo, confirma tu pedido, cotiza el envío y paga desde la web.">
+  <meta name="theme-color" content="#FBF6EE">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=Archivo:wdth,wght@75..110,400..800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <a class="skip-link" href="#catalogo">Saltar al catálogo</a>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+  <!-- Pantalla de carga (solo con animaciones activas) -->
+  <div class="loader" aria-hidden="true">
+    <div class="loader-inner">
+      <p class="loader-label">Encendiendo el horno</p>
+      <p class="loader-num"><span id="loader-num">0</span>°</p>
+      <div class="loader-bar"><span></span></div>
+    </div>
+  </div>
+  <div class="cursor" aria-hidden="true"><span class="cursor-label"></span></div>
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#inicio" aria-label="Gabruso Panadería, ir al inicio">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-text">Gabruso <small>Panadería</small></span>
+      <a class="brand" href="#/inicio" aria-label="Gabruso Panadería, ir al inicio">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 30V15a12 12 0 0 1 24 0v15z" fill="#2A1B14" stroke="#FF8A1F" stroke-width="2"/><path d="M16 29c-5-1-7-6-5-10 1 2 2 3 3 3-1-4 1-8 4-10 0 4 3 5 3 9 1 5-2 8-5 8z" fill="#FFB347"/></svg>
+        <span class="brand-text">GABRUSO</span>
       </a>
 
       <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="menu">
@@ -28,100 +38,151 @@
       </button>
 
       <nav id="menu" class="site-nav" aria-label="Principal">
-        <ul>
-          <li><a href="#inicio">Inicio</a></li>
-          <li><a href="#catalogo">Catálogo</a></li>
-          <li><a href="#nosotros">Nosotros</a></li>
-          <li><a href="#pedidos">Pedidos</a></li>
-        </ul>
+        <ul id="menu-lista"></ul>
       </nav>
 
-      <a class="order-pill" href="#pedidos">Mi pedido <span id="contador-pedido" aria-live="polite">0</span></a>
-      <button class="login-pill" id="abrir-login" type="button" aria-haspopup="dialog" aria-controls="dialogo-login">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21a8 8 0 0 0-16 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg>
-        <span>Iniciar sesión</span>
-      </button>
+      <div class="cuenta" id="cuenta">
+        <!-- main.js pinta aquí: Ingresar | usuario + Salir | Mi pedido -->
+      </div>
     </div>
   </header>
 
-  <main>
-    <!-- INICIO: hero -->
-    <section id="inicio" class="hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <h1>Pan y postres artesanales, recién salidos del horno</h1>
-          <p class="lead">Elige del catálogo, arma tu pedido y envíalo por WhatsApp. Nosotros te confirmamos el precio y la hora de entrega.</p>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="#catalogo">Ver catálogo</a>
-            <a class="btn btn-ghost" href="#pedidos">Hacer un pedido</a>
+  <main id="contenido" tabindex="-1">
+
+    <!-- ===================== INICIO (vitrina) ===================== -->
+    <div class="vista" data-vista="inicio" hidden>
+      <section class="hero">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <p class="tag"><span class="dot"></span> Horneado hoy en Santa María del Valle</p>
+            <h1 class="hero-title">
+              <span class="linea">Pan que llega</span>
+              <span class="linea">aún <em>tibio</em></span>
+              <span class="linea">a tu mesa.</span>
+            </h1>
+            <p class="lead">Panificados y postres artesanales de una panadería familiar de Huánuco. Elige del catálogo, confirma tu pedido y págalo aquí mismo.</p>
+            <div class="hero-actions">
+              <a class="btn btn-fuego" href="#/catalogo" data-cursor="Ver">Ver catálogo <span aria-hidden="true">→</span></a>
+              <a class="btn btn-ghost" href="#/ingresar" data-solo-visitante>Crear cuenta</a>
+            </div>
           </div>
-          <p class="hero-place">Santa María del Valle, Huánuco</p>
+
+          <div class="hero-visual">
+            <div class="ring" aria-hidden="true"></div>
+            <figure class="ventana hero-ventana">
+              <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Horno 01 · masa madre</span></div>
+              <img src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1400&q=80" onerror="this.onerror=null;this.src='img/hero-hogaza.svg'" alt="Tres hogazas rústicas recién horneadas con espigas de trigo sobre madera" width="1400" height="980">
+            </figure>
+            <img class="flota flota-1" src="img/croissant.svg" alt="" aria-hidden="true" data-depth="1.6">
+            <img class="flota flota-2" src="img/trigo.svg" alt="" aria-hidden="true" data-depth="-1.1">
+            <img class="flota flota-3" src="img/trigo.svg" alt="" aria-hidden="true" data-depth="0.8">
+          </div>
         </div>
 
-        <div class="hero-art">
-          <svg class="oven" viewBox="0 0 400 470" role="img" aria-label="Boca de un horno de ladrillo con fuego encendido y dos panes al frente">
-            <defs>
-              <radialGradient id="glow" cx="50%" cy="92%" r="95%">
-                <stop offset="0" stop-color="#F59E0B"/>
-                <stop offset=".4" stop-color="#B45309"/>
-                <stop offset=".75" stop-color="#5A2A12"/>
-                <stop offset="1" stop-color="#2A1B14"/>
-              </radialGradient>
-            </defs>
-            <path d="M30 450V200a170 170 0 0 1 340 0v250z" fill="#2A1B14"/>
-            <path d="M48 450V200a152 152 0 0 1 304 0V450" fill="none" stroke="#B45309" stroke-width="32" stroke-dasharray="28 6"/>
-            <path d="M48 450V200a152 152 0 0 1 304 0V450" fill="none" stroke="#D97706" stroke-width="32" stroke-opacity=".45" stroke-dasharray="28 40"/>
-            <path d="M64 450V200a136 136 0 0 1 272 0V450z" fill="url(#glow)"/>
-            <g class="flame">
-              <path d="M200 425c-46-6-66-48-44-92 8 20 22 28 32 30-10-40 8-78 40-104-2 38 28 52 34 90 6 40-18 82-62 76z" fill="#FBBF24"/>
-              <path d="M200 425c-46-6-66-48-44-92 8 20 22 28 32 30-10-40 8-78 40-104-2 38 28 52 34 90 6 40-18 82-62 76z" fill="#FEF3C7" transform="translate(200 425) scale(.55) translate(-200 -425)"/>
-            </g>
-            <rect x="64" y="438" width="272" height="12" fill="#221915"/>
-            <g fill="#3A1F12">
-              <ellipse cx="140" cy="430" rx="42" ry="22"/>
-              <ellipse cx="262" cy="432" rx="38" ry="20"/>
-            </g>
-            <g stroke="#D97706" stroke-width="3" stroke-linecap="round" fill="none">
-              <path d="M122 420l8 12M138 417l8 14M154 420l8 12"/>
-              <path d="M246 423l7 11M260 421l7 12M274 423l7 11"/>
-            </g>
-          </svg>
+        <div class="wrap">
+          <dl class="cifras">
+            <div><dt>Categorías</dt><dd><span data-contar="8">8</span></dd></div>
+            <div><dt>Productos en catálogo</dt><dd><span id="cifra-productos" data-contar="22">22</span></dd></div>
+            <div><dt>Zonas de reparto</dt><dd><span data-contar="5">5</span></dd></div>
+            <div><dt>Para pedir</dt><dd>100% <small>en la web</small></dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <div class="cinta" aria-hidden="true">
+        <div class="cinta-track">
+          <span>Panes artesanales</span><b>✺</b><span>Bollería y hojaldres</span><b>✺</b><span>Pastelería fina</span><b>✺</b><span>Tortas y bocaditos</span><b>✺</b><span>Bebidas</span><b>✺</b>
+          <span>Panes artesanales</span><b>✺</b><span>Bollería y hojaldres</span><b>✺</b><span>Pastelería fina</span><b>✺</b><span>Tortas y bocaditos</span><b>✺</b><span>Bebidas</span><b>✺</b>
         </div>
       </div>
-    </section>
 
-    <!-- INICIO: productos estrella -->
-    <section class="estrellas" aria-labelledby="estrellas-titulo">
-      <div class="wrap">
-        <h2 id="estrellas-titulo">Los más pedidos</h2>
-        <div id="estrellas-lista" class="estrellas-lista"></div>
-      </div>
-    </section>
-
-    <!-- INICIO: promoción -->
-    <section class="promo" aria-labelledby="promo-titulo">
-      <div class="wrap promo-inner">
-        <div>
-          <h2 id="promo-titulo">¿Reunión, cumpleaños o evento?</h2>
-          <p>Escríbenos con anticipación y te cotizamos tortas, bocaditos y panes por mayor directamente por WhatsApp.</p>
+      <section class="destacados" aria-labelledby="destacados-titulo">
+        <div class="wrap">
+          <div class="section-head">
+            <h2 id="destacados-titulo">Los más <em>pedidos</em></h2>
+            <p>Lo que más sale del horno cada semana.</p>
+          </div>
+          <div id="estrellas-lista" class="coleccion" aria-busy="true"></div>
         </div>
-        <a class="btn btn-dark" href="#pedidos">Pedir cotización</a>
-      </div>
-    </section>
+      </section>
 
-    <!-- CATÁLOGO -->
-    <section id="catalogo" class="catalogo" aria-labelledby="catalogo-titulo">
+      <section class="proceso" aria-labelledby="proceso-titulo">
+        <div class="proceso-pin">
+          <div class="wrap proceso-head">
+            <h2 id="proceso-titulo">Del amasado <em>a tu puerta</em></h2>
+            <div class="proceso-progreso" aria-hidden="true"><span></span></div>
+          </div>
+          <div class="proceso-track">
+            <article class="paso">
+              <img src="https://images.unsplash.com/photo-1652283321082-72bb2b601abd?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-amasar.svg'" alt="Manos amasando una bola de masa sobre la mesa enharinada" loading="lazy" width="400" height="400">
+              <div><p class="paso-num">01</p><h3>Elige</h3><p>Explora el catálogo por categoría y agrega al carrito lo que quieras llevar.</p></div>
+            </article>
+            <article class="paso">
+              <img src="https://images.unsplash.com/photo-1767065887251-a3fba481c3cf?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-fermentar.svg'" alt="Dos panes fermentando en cestas de mimbre" loading="lazy" width="400" height="400">
+              <div><p class="paso-num">02</p><h3>Confirma</h3><p>Confirmas el pedido. Desde 12 unidades o con tortas bajo pedido tienes 10% de descuento.</p></div>
+            </article>
+            <article class="paso">
+              <img src="https://images.unsplash.com/photo-1560427183-4efd29c38997?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-hornear.svg'" alt="Panadero sacando pan del horno" loading="lazy" width="400" height="400">
+              <div><p class="paso-num">03</p><h3>Cotiza y paga</h3><p>Eliges tu zona, ves el costo de envío y pagas en la misma web.</p></div>
+            </article>
+            <article class="paso">
+              <img src="https://images.unsplash.com/photo-1605002619349-82dce91bcee0?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-entregar.svg'" alt="Pan recién horneado en una bolsa de papel" loading="lazy" width="400" height="400">
+              <div><p class="paso-num">04</p><h3>Recibe</h3><p>Un operador prepara tu pedido y lo despacha. Sigues el estado en "Mis pedidos".</p></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="promo" aria-labelledby="promo-titulo">
+        <div class="wrap promo-inner">
+          <div class="promo-ring" aria-hidden="true"></div>
+          <div class="promo-copy">
+            <h2 id="promo-titulo">¿Reunión, cumpleaños o <em>evento</em>?</h2>
+            <p>Las tortas y bocaditos se hacen bajo pedido. Desde 12 unidades o con tortas bajo pedido, el descuento se aplica solo al confirmar.</p>
+            <a class="btn btn-fuego" href="#/catalogo?cat=4" data-cursor="Ir">Ver tortas y bocaditos</a>
+          </div>
+          <img class="promo-img" src="https://images.unsplash.com/photo-1517427294546-5aa121f68e8a?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/torta-chocolate.svg'" alt="Tajada de torta de chocolate" loading="lazy" width="400" height="400">
+        </div>
+      </section>
+
+      <section id="nosotros" class="nosotros" aria-labelledby="nosotros-titulo">
+        <div class="wrap nosotros-grid">
+          <div>
+            <h2 id="nosotros-titulo">Una panadería <em>de familia</em></h2>
+            <p>Gabruso es una empresa familiar de Santa María del Valle, en Huánuco. Hornea panificados y postres artesanales para los consumidores de la zona.</p>
+            <p>Hasta ahora, los pedidos llegaban por llamada y las ventas se hacían en la tienda. Esta tienda online reúne el catálogo, el pedido y el pago en un solo lugar.</p>
+          </div>
+          <figure class="nosotros-foto ventana">
+            <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desde el horno</span></div>
+            <img src="https://images.unsplash.com/photo-1608198093002-ad4e005484ec?auto=format&fit=crop&w=1000&q=80" onerror="this.onerror=null;this.src='img/pan-frances.svg'" alt="Canasta con panes artesanales variados" loading="lazy" width="1000" height="667">
+          </figure>
+          <dl class="datos">
+            <div><dt>Dónde estamos</dt><dd>Santa María del Valle, Huánuco</dd></div>
+            <div><dt>Qué hacemos</dt><dd>Panificados y postres artesanales</dd></div>
+            <div><dt>Cómo atendemos</dt><dd>En tienda y ahora con pedidos y pagos online</dd></div>
+          </dl>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== CATÁLOGO ===================== -->
+    <section class="vista seccion-app" data-vista="catalogo" aria-labelledby="catalogo-titulo" hidden>
       <div class="wrap">
         <div class="section-head">
-          <h2 id="catalogo-titulo">Catálogo</h2>
-          <p>Filtra por categoría y agrega al pedido lo que quieras llevar.</p>
+          <h1 id="catalogo-titulo" class="h-vista">Catálogo</h1>
+          <p id="catalogo-intro">Filtra por categoría, busca y agrega al carrito.</p>
         </div>
 
-        <div class="filtros" role="group" aria-label="Filtrar productos por categoría">
-          <button type="button" class="chip" data-filtro="Todos" aria-pressed="true">Todos</button>
-          <button type="button" class="chip" data-filtro="Panes" aria-pressed="false">Panes</button>
-          <button type="button" class="chip" data-filtro="Pastelería" aria-pressed="false">Pastelería</button>
-          <button type="button" class="chip" data-filtro="Bebidas" aria-pressed="false">Bebidas</button>
+        <div class="catalogo-barra">
+          <div class="filtros" id="filtros" role="group" aria-label="Filtrar productos por categoría">
+            <span class="filtro-indicador" aria-hidden="true"></span>
+          </div>
+          <label class="buscar">
+            <span class="sr-only">Buscar producto</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input id="buscar" type="search" placeholder="Buscar: alfajor, café…" autocomplete="off">
+          </label>
         </div>
 
         <p id="catalogo-estado" class="catalogo-estado" aria-live="polite"></p>
@@ -129,127 +190,181 @@
       </div>
     </section>
 
-    <!-- NOSOTROS -->
-    <section id="nosotros" class="nosotros" aria-labelledby="nosotros-titulo">
-      <div class="wrap nosotros-grid">
-        <div>
-          <h2 id="nosotros-titulo">Una panadería de familia</h2>
-          <p>Gabruso es una empresa familiar de Santa María del Valle, en Huánuco. Hornea panificados y postres artesanales para los consumidores de la zona.</p>
-          <p>Hasta ahora, los pedidos llegaban por llamada y las ventas se hacían en la tienda. Esta página reúne todo el catálogo en un solo lugar para que pedir sea más rápido, también desde los alrededores.</p>
-        </div>
-        <dl class="datos">
-          <div>
-            <dt>Dónde estamos</dt>
-            <dd>Santa María del Valle, Huánuco</dd>
-          </div>
-          <div>
-            <dt>Qué hacemos</dt>
-            <dd>Panificados y postres artesanales</dd>
-          </div>
-          <div>
-            <dt>Cómo atendemos</dt>
-            <dd>En tienda, por llamada y ahora por WhatsApp</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <!-- PEDIDOS -->
-    <section id="pedidos" class="pedidos" aria-labelledby="pedidos-titulo">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="pedidos-titulo">Haz tu pedido</h2>
-          <p>Revisa tu lista, completa tus datos y envía el pedido por WhatsApp. El precio final lo confirmamos en la conversación.</p>
+    <!-- ===================== INGRESAR / REGISTRARSE ===================== -->
+    <section class="vista seccion-app" data-vista="ingresar" aria-labelledby="ingresar-titulo" hidden>
+      <div class="wrap ingresar-grid">
+        <div class="ingresar-copy">
+          <h1 id="ingresar-titulo" class="h-vista">Tu cuenta <em>Gabruso</em></h1>
+          <p>Con tu cuenta puedes comprar, cotizar el envío, pagar y seguir tus pedidos.</p>
+          <p class="aviso-sutil" id="ingresar-motivo" hidden></p>
+          <details class="cuentas-prueba" open>
+            <summary>Usuarios de prueba (modo simulado)</summary>
+            <p>Contraseña de todos: <code>gabruso123</code></p>
+            <ul>
+              <li><button type="button" class="link" data-prueba="cliente@gabruso.pe">cliente@gabruso.pe</button> · Cliente</li>
+              <li><button type="button" class="link" data-prueba="operador@gabruso.pe">operador@gabruso.pe</button> · Operador</li>
+              <li><button type="button" class="link" data-prueba="admin@gabruso.pe">admin@gabruso.pe</button> · Administrador</li>
+            </ul>
+          </details>
         </div>
 
-        <div class="pedidos-grid">
-          <div class="resumen" aria-labelledby="resumen-titulo">
-            <h3 id="resumen-titulo">Tu lista</h3>
-            <div id="resumen-lista"></div>
-            <p class="total" id="resumen-total" hidden>Total referencial: <strong id="total-monto">S/ 0.00</strong></p>
+        <div class="ventana tarjeta-auth">
+          <div class="pestanas" role="tablist" aria-label="Ingresar o crear cuenta">
+            <button type="button" role="tab" id="tab-ingreso" aria-controls="form-ingreso" aria-selected="true">Ingresar</button>
+            <button type="button" role="tab" id="tab-registro" aria-controls="form-registro" aria-selected="false" tabindex="-1">Crear cuenta</button>
           </div>
 
-          <form id="form-pedido" class="formulario" novalidate>
-            <h3>Tus datos</h3>
-
+          <form id="form-ingreso" class="form-body" role="tabpanel" aria-labelledby="tab-ingreso" novalidate>
             <div class="campo">
-              <label for="nombre">Nombre completo</label>
-              <input id="nombre" name="nombre" type="text" autocomplete="name" required aria-describedby="error-nombre">
-              <p class="error" id="error-nombre" role="alert"></p>
+              <label for="ing-correo">Correo</label>
+              <input id="ing-correo" name="correo" type="email" autocomplete="email" required>
             </div>
-
             <div class="campo">
-              <label for="telefono">Celular</label>
-              <input id="telefono" name="telefono" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="987654321" required aria-describedby="ayuda-telefono error-telefono">
-              <p class="ayuda" id="ayuda-telefono">9 dígitos, empieza con 9.</p>
-              <p class="error" id="error-telefono" role="alert"></p>
+              <label for="ing-password">Contraseña</label>
+              <input id="ing-password" name="password" type="password" autocomplete="current-password" required minlength="6">
             </div>
+            <p class="alerta" role="alert" hidden></p>
+            <button type="submit" class="btn btn-fuego btn-block">Ingresar</button>
+          </form>
 
-            <fieldset class="campo entrega">
-              <legend>¿Cómo recibes tu pedido?</legend>
-              <label class="opcion"><input type="radio" name="entrega" value="Recojo en tienda" checked> Recojo en tienda</label>
-              <label class="opcion"><input type="radio" name="entrega" value="Delivery"> Delivery</label>
-            </fieldset>
-
-            <div class="campo" id="campo-direccion" hidden>
-              <label for="direccion">Dirección de entrega</label>
-              <input id="direccion" name="direccion" type="text" autocomplete="street-address" aria-describedby="error-direccion">
-              <p class="error" id="error-direccion" role="alert"></p>
-            </div>
-
+          <form id="form-registro" class="form-body" role="tabpanel" aria-labelledby="tab-registro" novalidate hidden>
             <div class="campo">
-              <label for="fecha">Fecha de recojo o entrega</label>
-              <input id="fecha" name="fecha" type="date" required aria-describedby="error-fecha">
-              <p class="error" id="error-fecha" role="alert"></p>
+              <label for="reg-nombre">Nombre</label>
+              <input id="reg-nombre" name="nombre" type="text" autocomplete="name" required>
             </div>
-
             <div class="campo">
-              <label for="notas">Notas (opcional)</label>
-              <textarea id="notas" name="notas" rows="3" maxlength="200" aria-describedby="error-notas"></textarea>
-              <p class="error" id="error-notas" role="alert"></p>
+              <label for="reg-correo">Correo</label>
+              <input id="reg-correo" name="correo" type="email" autocomplete="email" required>
             </div>
-
-            <button type="submit" class="btn btn-primary btn-block">Enviar pedido por WhatsApp</button>
-            <p id="estado-envio" class="estado" role="status"></p>
+            <div class="campo">
+              <label for="reg-password">Contraseña</label>
+              <input id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="6" aria-describedby="reg-ayuda">
+              <p class="ayuda" id="reg-ayuda">Mínimo 6 caracteres.</p>
+            </div>
+            <p class="alerta" role="alert" hidden></p>
+            <button type="submit" class="btn btn-fuego btn-block">Crear cuenta</button>
           </form>
         </div>
       </div>
     </section>
+
+    <!-- ===================== CARRITO (cliente) ===================== -->
+    <section class="vista seccion-app" data-vista="carrito" aria-labelledby="carrito-titulo" hidden>
+      <div class="wrap">
+        <div class="section-head">
+          <h1 id="carrito-titulo" class="h-vista">Tu <em>carrito</em></h1>
+          <p>Al confirmar, el sistema calcula el total, aplica el descuento y reserva el stock del día.</p>
+        </div>
+        <ol class="pasos-pedido" aria-label="Pasos para comprar">
+          <li class="hecho"><span>1</span> Carrito</li>
+          <li><span>2</span> Confirmar</li>
+          <li><span>3</span> Cotizar envío</li>
+          <li><span>4</span> Pagar</li>
+        </ol>
+        <div class="pedidos-grid">
+          <div class="ventana">
+            <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Productos</span></div>
+            <div class="resumen-body" id="carrito-lista"></div>
+          </div>
+          <div class="ventana resumen">
+            <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Resumen</span></div>
+            <div class="resumen-body">
+              <dl class="totales" id="carrito-totales"></dl>
+              <p class="ayuda">Total referencial. El monto final lo calcula el sistema al confirmar.</p>
+              <div class="campo">
+                <label for="carrito-notas">Notas para la panadería (opcional)</label>
+                <textarea id="carrito-notas" rows="3" maxlength="200" placeholder="Ej.: torta con mensaje 'Feliz cumpleaños'"></textarea>
+              </div>
+              <p class="alerta" id="carrito-alerta" role="alert" hidden></p>
+              <button type="button" class="btn btn-fuego btn-block" id="btn-confirmar">Confirmar pedido</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== MIS PEDIDOS (cliente) ===================== -->
+    <section class="vista seccion-app" data-vista="mis-pedidos" aria-labelledby="mis-pedidos-titulo" hidden>
+      <div class="wrap">
+        <div class="section-head">
+          <h1 id="mis-pedidos-titulo" class="h-vista">Mis <em>pedidos</em></h1>
+          <p>Cotiza el envío y paga los pedidos confirmados. Aquí ves en qué estado está cada uno.</p>
+        </div>
+        <div id="mis-pedidos-lista" class="lista-pedidos"></div>
+      </div>
+    </section>
+
+    <!-- ===================== PANEL OPERADOR ===================== -->
+    <section class="vista seccion-app" data-vista="panel" aria-labelledby="panel-titulo" hidden>
+      <div class="wrap">
+        <div class="section-head">
+          <h1 id="panel-titulo" class="h-vista">Mi <em>panel</em></h1>
+          <p>Órdenes que te asignaron: verifica disponibilidad, cotiza el envío y actualiza el despacho.</p>
+        </div>
+        <div class="kpis" id="panel-kpis"></div>
+        <div class="filtros filtros-simples" id="panel-filtros" role="group" aria-label="Filtrar por estado"></div>
+        <div id="panel-lista" class="lista-pedidos"></div>
+      </div>
+    </section>
+
+    <!-- ===================== ADMIN (intranet) ===================== -->
+    <section class="vista seccion-app" data-vista="admin" aria-labelledby="admin-titulo" hidden>
+      <div class="wrap">
+        <div class="section-head">
+          <h1 id="admin-titulo" class="h-vista">Intranet <em>gerencial</em></h1>
+          <p>Indicadores, catálogo, pedidos y monitoreo del sistema.</p>
+        </div>
+        <div class="pestanas pestanas-admin" role="tablist" aria-label="Secciones de la intranet">
+          <button type="button" role="tab" data-tab="indicadores" aria-selected="true">Indicadores</button>
+          <button type="button" role="tab" data-tab="productos" aria-selected="false" tabindex="-1">Catálogo</button>
+          <button type="button" role="tab" data-tab="pedidos" aria-selected="false" tabindex="-1">Pedidos</button>
+          <button type="button" role="tab" data-tab="monitoreo" aria-selected="false" tabindex="-1">Monitoreo</button>
+        </div>
+        <div id="admin-panel" class="admin-panel" role="tabpanel"></div>
+      </div>
+    </section>
+
+    <!-- ===================== ACCESO DENEGADO / 404 ===================== -->
+    <section class="vista seccion-app" data-vista="sin-acceso" hidden>
+      <div class="wrap vacio-vista">
+        <h1 class="h-vista">Esta sección no está <em>disponible</em></h1>
+        <p id="sin-acceso-texto">No tienes permiso para ver esta página.</p>
+        <a class="btn btn-fuego" href="#/inicio">Volver al inicio</a>
+      </div>
+    </section>
   </main>
 
+  <!-- Detalle de pedido / formulario de producto -->
+  <dialog id="modal" class="modal" aria-labelledby="modal-titulo">
+    <div class="modal-head">
+      <h2 id="modal-titulo"></h2>
+      <button type="button" class="modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </dialog>
+
+  <!-- Aviso -->
+  <div id="toast" class="toast" role="status" hidden>
+    <img id="toast-img" src="data:," alt="" width="44" height="44" hidden>
+    <p id="toast-texto"></p>
+    <button type="button" id="toast-accion" hidden></button>
+  </div>
+
   <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <p><strong>Gabruso Panadería</strong><br>Santa María del Valle, Huánuco</p>
-      <p>Proyecto académico de Desarrollo de Aplicaciones Web<br>Facultad de Ingeniería Industrial, UNMSM. Grupo 6, “Los chambeadores”.</p>
-      <p class="copy">© <span id="anio"></span> Gabruso Panadería</p>
+    <div class="wrap">
+      <p class="footer-grande" aria-hidden="true">GABRUSO</p>
+      <div class="footer-inner">
+        <p><strong>Gabruso Panadería</strong><br>Santa María del Valle, Huánuco</p>
+        <p>Proyecto académico de Desarrollo de Aplicaciones Web<br>Facultad de Ingeniería Industrial, UNMSM. Grupo 6, “Los chambeadores”.</p>
+        <p class="copy">© <span id="anio"></span> Gabruso Panadería<br>Fotos: <a href="https://unsplash.com" rel="noopener">Unsplash</a> · <span id="modo-datos">Datos simulados</span></p>
+      </div>
     </div>
   </footer>
 
-  <dialog class="login-dialog" id="dialogo-login" aria-labelledby="login-titulo">
-    <div class="login-dialog-head">
-      <div>
-        <p class="login-eyebrow">Gabruso Panadería</p>
-        <h2 id="login-titulo">Bienvenido</h2>
-        <p>Ingresa a tu cuenta para continuar.</p>
-      </div>
-      <button class="login-cerrar" id="cerrar-login" type="button" aria-label="Cerrar inicio de sesión">×</button>
-    </div>
-    <form id="form-login" class="login-form">
-      <div class="campo">
-        <label for="login-correo">Correo electrónico</label>
-        <input id="login-correo" name="correo" type="email" autocomplete="username" placeholder="tu@correo.com" required>
-      </div>
-      <div class="campo">
-        <label for="login-clave">Contraseña</label>
-        <input id="login-clave" name="clave" type="password" autocomplete="current-password" placeholder="Tu contraseña" required>
-      </div>
-      <button class="btn btn-primary btn-block" type="submit">Iniciar sesión</button>
-      <p id="login-mensaje" class="login-mensaje" role="status">El acceso seguro debe configurarse antes de habilitar cuentas.</p>
-    </form>
-  </dialog>
-
-  <script src="js/main.js"></script>
+  <!-- GSAP (animaciones). Si no carga, la app funciona igual. -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js"></script>
+  <script src="js/animaciones.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
-
- 

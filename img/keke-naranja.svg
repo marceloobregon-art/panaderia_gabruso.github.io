@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs>
+  <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+    <stop offset="0" stop-color="#5A3218"/><stop offset=".55" stop-color="#21140D"/><stop offset="1" stop-color="#0E0A08"/>
+  </radialGradient>
+  <radialGradient id="sh" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="mesa" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2B1A11"/><stop offset="1" stop-color="#120C08"/>
+  </linearGradient>
+  
+</defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<rect y="296" width="400" height="104" fill="url(#mesa)" opacity=".85"/>
+<path d="M0 296H400" stroke="#FFB347" stroke-opacity=".12"/>
+<ellipse cx="200" cy="300" rx="160" ry="20" fill="url(#sh)"/>
+<ellipse cx="200" cy="290" rx="150" ry="26" fill="#E8E1D6"/><ellipse cx="200" cy="286" rx="150" ry="26" fill="#FBF7F0"/><ellipse cx="200" cy="286" rx="110" ry="17" fill="none" stroke="#E3DACB" stroke-width="2"/><path d="M110 280L110 180L300 150L300 262Z" fill="#E9A23B"/><path d="M110 226L300 200L300 214L110 241Z" fill="#F7CB6B"/><path d="M110 252L300 230L300 242L110 266Z" fill="#F7CB6B" opacity=".85"/><path d="M110 180L300 150L330 118L150 132Z" fill="#FFE9A8"/><path d="M110 180L300 150L300 166Q280 176 270 162Q255 178 240 166Q222 182 205 170Q188 186 170 174Q150 190 130 178Q118 186 110 186Z" fill="#FFE9A8"/><path d="M300 150L330 118L330 228L300 262Z" fill="#000" opacity=".25"/><path d="M300 150L330 118L330 228L300 262Z" fill="#E9A23B" opacity=".7"/><path d="M150 136L300 152" stroke="#fff" stroke-opacity=".25" stroke-width="3"/><path d="M118 176L300 148" stroke="#C87A1F" stroke-width="2" opacity=".5"/><g transform="translate(262 110) rotate(-20)"><circle r="34" fill="#F08A12"/><circle r="28" fill="#FFC14D"/><path d="M0 0L28.0 0.0" stroke="#FFE7A6" stroke-width="2.5"/><path d="M0 0L19.8 19.8" stroke="#FFE7A6" stroke-width="2.5"/><path d="M0 0L0.0 28.0" stroke="#FFE7A6" stroke-width="2.5"/><path d="M0 0L-19.8 19.8" stroke="#FFE7A6" stroke-width="2.5"/><path d="M0 0L-28.0 0.0" stroke="#FFE7A6" stroke-width="2.5"/><path d="M0 0L-19.8 -19.8" stroke="#FFE7A6" stroke-width="2.5"/><path d="M0 0L-0.0 -28.0" stroke="#FFE7A6" stroke-width="2.5"/><path d="M0 0L19.8 -19.8" stroke="#FFE7A6" stroke-width="2.5"/><circle r="4" fill="#FFF3D0"/></g>
+</svg>
