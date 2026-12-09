@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs>
+  <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+    <stop offset="0" stop-color="#5A3218"/><stop offset=".55" stop-color="#21140D"/><stop offset="1" stop-color="#0E0A08"/>
+  </radialGradient>
+  <radialGradient id="sh" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="mesa" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2B1A11"/><stop offset="1" stop-color="#120C08"/>
+  </linearGradient>
+  <linearGradient id="papel" x1="0" x2="1"><stop offset="0" stop-color="#E2C08E"/><stop offset="1" stop-color="#B8935F"/></linearGradient><linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F2B65A"/><stop offset=".6" stop-color="#C9741C"/><stop offset="1" stop-color="#7A3A10"/></linearGradient>
+</defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<rect y="296" width="400" height="104" fill="url(#mesa)" opacity=".85"/>
+<path d="M0 296H400" stroke="#FFB347" stroke-opacity=".12"/>
+<ellipse cx="200" cy="306" rx="130" ry="16" fill="url(#sh)"/>
+<path d="M120 140h160l14 160H106z" fill="url(#papel)"/><path d="M120 140l-14 160h12l14-150z" fill="#000" opacity=".15"/><path d="M120 140l10-14h140l10 14" fill="#B8935F"/><rect x="150" y="190" width="100" height="56" rx="6" fill="none" stroke="#6B4A22" stroke-width="3"/><path d="M168 230v-24h8l10 14 10-14h8v24" stroke="#6B4A22" stroke-width="0" fill="none"/><text x="200" y="226" text-anchor="middle" font-family="Georgia,serif" font-size="22" fill="#6B4A22" font-weight="700">G</text><g transform="rotate(-22 160 110)"><rect x="110" y="96" width="150" height="30" rx="15" fill="url(#bg2)"/><path d="M130 100l12 20" stroke="#F8DDA4" stroke-width="4" stroke-linecap="round"/><path d="M156 100l12 20" stroke="#F8DDA4" stroke-width="4" stroke-linecap="round"/><path d="M182 100l12 20" stroke="#F8DDA4" stroke-width="4" stroke-linecap="round"/><path d="M208 100l12 20" stroke="#F8DDA4" stroke-width="4" stroke-linecap="round"/><path d="M234 100l12 20" stroke="#F8DDA4" stroke-width="4" stroke-linecap="round"/></g><g transform="rotate(12 250 118)"><rect x="196" y="104" width="120" height="26" rx="13" fill="url(#bg2)"/></g>
+</svg>

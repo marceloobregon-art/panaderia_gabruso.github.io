@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs>
+  <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+    <stop offset="0" stop-color="#5A3218"/><stop offset=".55" stop-color="#21140D"/><stop offset="1" stop-color="#0E0A08"/>
+  </radialGradient>
+  <radialGradient id="sh" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="mesa" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2B1A11"/><stop offset="1" stop-color="#120C08"/>
+  </linearGradient>
+  <radialGradient id="masa" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="#FFF8EA"/><stop offset=".7" stop-color="#F1DDB8"/><stop offset="1" stop-color="#CDB287"/></radialGradient><linearGradient id="loza" x1="0" x2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#EEE8DF"/><stop offset="1" stop-color="#BDB3A5"/></linearGradient>
+</defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<rect y="296" width="400" height="104" fill="url(#mesa)" opacity=".85"/>
+<path d="M0 296H400" stroke="#FFB347" stroke-opacity=".12"/>
+<ellipse cx="200" cy="306" rx="140" ry="18" fill="url(#sh)"/>
+<path d="M80 200h240l-24 90a20 20 0 0 1-19 15H123a20 20 0 0 1-19-15z" fill="#C9C1B4"/><path d="M80 200h240l-24 90a20 20 0 0 1-19 15H123a20 20 0 0 1-19-15z" fill="url(#loza)" opacity=".9"/><path class="masa-sube" d="M88 204c0-80 50-112 112-112s112 32 112 112z" fill="url(#masa)"/><path d="M70 200h260" stroke="#E8E1D6" stroke-width="12" stroke-linecap="round"/><path d="M150 130q30-20 66-14" stroke="#fff" stroke-opacity=".6" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M240 214c40 4 70 30 80 70l-40 6c-6-30-22-50-48-56z" fill="#C23B22"/><path d="M250 224l50 56M270 220l40 50" stroke="#fff" stroke-width="5" opacity=".7"/>
+</svg>

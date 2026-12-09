@@ -1,413 +1,912 @@
-"use strict";
-
 /* ==========================================================
-   Gabruso Panadería: lógica del sitio (Rol 3: JavaScript)
+   main.js — interfaz, navegación y render
    ----------------------------------------------------------
-   1. CONFIGURA AQUÍ el número de WhatsApp de la panadería.
-      Formato: código de país + número, sin + ni espacios.
-      Ejemplo en Perú: "51987654321"
-   2. Edita el arreglo PRODUCTOS con los productos y precios reales.
+   - Toda la información viene de ./data/api.js ({ data, error }).
+   - El rol se lee SIEMPRE de api.obtenerPerfilActual(); nunca
+     se guarda en el navegador como fuente de verdad.
+   - El carrito sí vive en localStorage: son solo ids y cantidades.
+     Precios, descuentos y totales los calcula el "servidor"
+     (confirmarPedido / cotizarEnvio).
    ========================================================== */
-const WHATSAPP_NUMERO = "51900000000"; // <-- CAMBIAR
-const NUMERO_SIN_CONFIGURAR = "51900000000";
+import * as api from "./data/api.js";
+import { USE_MOCK, REGLAS } from "./config.js";
+import { puedever, vistaInicial, MENU, NOMBRE_ROL } from "./permisos.js";
+import { iniciarLogin, motivoIngreso } from "./login.js";
+import { $, $$, esc, img, moneda, fecha, conBloqueo, mostrarAlerta, aviso, abrirModal, cerrarModal, ESTADOS, badgeEstado } from "./ui.js";
 
-const CATEGORIAS = ["Panes", "Pastelería", "Bebidas"];
+const Anim = window.Anim;
 
-const PRODUCTOS = [
-  { id: "pan-frances",   nombre: "Pan francés",           detalle: "Bolsa de 10 unidades, crocante por fuera y suave por dentro.", precio: 5.0,  categoria: "Panes",      icono: "bun",      estrella: true },
-  { id: "masa-madre",    nombre: "Pan de masa madre",     detalle: "Hogaza grande de fermentación lenta y corteza gruesa.",        precio: 12.0, categoria: "Panes",      icono: "loaf",     estrella: true },
-  { id: "baguette",      nombre: "Baguette artesanal",    detalle: "Larga y dorada, ideal para sándwiches y desayunos.",           precio: 3.5,  categoria: "Panes",      icono: "baguette" },
-  { id: "pan-integral",  nombre: "Pan integral",          detalle: "Bolsa de 6 unidades con harina integral.",                     precio: 6.0,  categoria: "Panes",      icono: "bun" },
-  { id: "torta-choc",    nombre: "Torta de chocolate",    detalle: "Porción húmeda con cobertura de chocolate.",                   precio: 6.0,  categoria: "Pastelería", icono: "slice-choc", estrella: true },
-  { id: "tres-leches",   nombre: "Tres leches",           detalle: "Porción de bizcocho bañado en tres leches con crema.",         precio: 7.0,  categoria: "Pastelería", icono: "slice-crema" },
-  { id: "alfajor",       nombre: "Alfajor",               detalle: "Dos galletas rellenas de manjar blanco.",                      precio: 2.5,  categoria: "Pastelería", icono: "cookie" },
-  { id: "keke-naranja",  nombre: "Keke de naranja",       detalle: "Porción de keke suave con aroma a naranja.",                   precio: 5.0,  categoria: "Pastelería", icono: "slice-keke" },
-  { id: "cafe",          nombre: "Café pasado",           detalle: "Taza de café recién preparado.",                               precio: 3.0,  categoria: "Bebidas",    icono: "cup" },
-  { id: "choc-caliente", nombre: "Chocolate caliente",    detalle: "Taza de chocolate caliente espeso.",                           precio: 4.0,  categoria: "Bebidas",    icono: "cup" },
-  { id: "chicha",        nombre: "Chicha morada",         detalle: "Vaso de chicha morada fría.",                                  precio: 3.5,  categoria: "Bebidas",    icono: "glass-morada" },
-  { id: "emoliente",     nombre: "Emoliente",             detalle: "Vaso de emoliente caliente.",                                  precio: 2.5,  categoria: "Bebidas",    icono: "glass-ambar" }
-];
-
-/* ---------- Ilustraciones SVG de productos ---------- */
-const CAFE = "#33261F", DORADO = "#D97706", CREMA = "#FEF3C7";
-
-function slice(cuerpo, relleno, cobertura) {
-  return `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <rect x="10" y="36" width="60" height="32" rx="4" fill="${cuerpo}"/>
-    <rect x="10" y="48" width="60" height="7" fill="${relleno}"/>
-    <rect x="10" y="31" width="60" height="9" rx="4.5" fill="${cobertura}"/>
-    <circle cx="40" cy="26" r="5" fill="#B42318"/>
-  </svg>`;
-}
-function glass(color) {
-  return `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <path d="M22 16h36l-4 50a4 4 0 0 1-4 4H30a4 4 0 0 1-4-4z" fill="#fff" stroke="${CAFE}" stroke-width="3"/>
-    <path d="M25 30h30l-2.6 36a2 2 0 0 1-2 2H29.6a2 2 0 0 1-2-2z" fill="${color}"/>
-  </svg>`;
-}
-
-const ICONOS = {
-  bun: `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <ellipse cx="40" cy="48" rx="27" ry="19" fill="#B45309"/>
-    <ellipse cx="40" cy="43" rx="27" ry="19" fill="${DORADO}"/>
-    <path d="M26 36c5-5 23-5 28 0" stroke="${CREMA}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
-    <path d="M33 40l4 10M43 40l4 10" stroke="${CREMA}" stroke-width="3" stroke-linecap="round"/>
-  </svg>`,
-  loaf: `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <circle cx="40" cy="43" r="28" fill="#B45309"/>
-    <circle cx="40" cy="40" r="28" fill="${DORADO}"/>
-    <path d="M26 26l28 28M54 26L26 54" stroke="${CREMA}" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>
-  </svg>`,
-  baguette: `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <g transform="rotate(-30 40 40)">
-      <rect x="4" y="30" width="72" height="20" rx="10" fill="${DORADO}"/>
-      <path d="M20 33l6 14M34 33l6 14M48 33l6 14M62 33l5 14" stroke="${CREMA}" stroke-width="3" stroke-linecap="round"/>
-    </g>
-  </svg>`,
-  cookie: `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <ellipse cx="40" cy="56" rx="27" ry="10" fill="#C58A2B"/>
-    <rect x="13" y="44" width="54" height="12" fill="${CREMA}"/>
-    <ellipse cx="40" cy="44" rx="27" ry="10" fill="#D9A441"/>
-    <ellipse cx="40" cy="44" rx="27" ry="10" fill="none" stroke="#B9791F" stroke-width="2"/>
-  </svg>`,
-  cup: `<svg viewBox="0 0 80 80" aria-hidden="true">
-    <path d="M26 24c-3-4 3-6 0-11M37 24c-3-4 3-6 0-11M48 24c-3-4 3-6 0-11" stroke="${DORADO}" stroke-width="3" fill="none" stroke-linecap="round"/>
-    <path d="M54 42h4a8 8 0 0 1 0 16h-6" fill="none" stroke="${CAFE}" stroke-width="5"/>
-    <path d="M16 34h40v16a16 16 0 0 1-16 16h-8a16 16 0 0 1-16-16z" fill="${CAFE}"/>
-    <ellipse cx="36" cy="34" rx="20" ry="4" fill="#7C4A2D"/>
-  </svg>`,
-  "slice-choc": slice("#4A2E22", CREMA, "#2A1B14"),
-  "slice-crema": slice("#F6DFA3", "#FFFBF0", "#FFFBF0"),
-  "slice-keke": slice("#E9A23B", "#F5C76A", "#FDE68A"),
-  "glass-morada": glass("#6B2B5E"),
-  "glass-ambar": glass("#C27A1A")
+/* ---------------------------------------------------------
+   Estado de la interfaz
+   --------------------------------------------------------- */
+const estado = {
+  perfil: null,           // { id, correo, nombre, rol } | null (visitante)
+  categorias: [],
+  vista: null,
+  catalogo: { cat: null, texto: "" },
+  panelFiltro: "activos",
+  adminTab: "indicadores",
+  zonas: []
 };
+const rol = () => estado.perfil?.rol ?? null;
 
-/* ---------- Utilidades ---------- */
-const $ = (selector, raiz = document) => raiz.querySelector(selector);
-const moneda = (n) => "S/ " + n.toFixed(2);
+/* ---------- Carrito (solo ids y cantidades) ---------- */
+const CLAVE_CARRITO = "gabruso_carrito_v1";
+let carrito = {}; // { idproducto: cantidad }
 
-function fechaLocalISO(fecha = new Date()) {
-  const y = fecha.getFullYear();
-  const m = String(fecha.getMonth() + 1).padStart(2, "0");
-  const d = String(fecha.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-/* ---------- Estado del pedido ---------- */
-const CLAVE_PEDIDO = "gabruso_pedido_v1";
-let pedido = {}; // { idProducto: cantidad }
-
-function cargarPedido() {
+function cargarCarrito() {
   try {
-    const guardado = JSON.parse(localStorage.getItem(CLAVE_PEDIDO) || "{}");
-    Object.keys(guardado).forEach((id) => {
-      if (PRODUCTOS.some((p) => p.id === id) && Number.isInteger(guardado[id]) && guardado[id] > 0) {
-        pedido[id] = guardado[id];
-      }
-    });
-  } catch (e) { pedido = {}; }
+    const g = JSON.parse(localStorage.getItem(CLAVE_CARRITO) || "{}");
+    carrito = {};
+    Object.entries(g).forEach(([id, n]) => { if (Number.isInteger(n) && n > 0) carrito[id] = Math.min(n, 99); });
+  } catch (e) { carrito = {}; }
 }
-function guardarPedido() {
-  try { localStorage.setItem(CLAVE_PEDIDO, JSON.stringify(pedido)); } catch (e) { /* sin almacenamiento */ }
+function guardarCarrito() {
+  try { localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito)); } catch (e) { /* sin almacenamiento */ }
+  const antes = Number($("#contador-pedido")?.textContent || 0);
+  pintarCuenta();
+  if (unidadesCarrito() > antes) Anim.contador();
+}
+const unidadesCarrito = () => Object.values(carrito).reduce((s, n) => s + n, 0);
+
+function cambiarCarrito(id, delta, tope = 99) {
+  const nueva = Math.min((carrito[id] || 0) + delta, tope, 99);
+  if (nueva <= 0) delete carrito[id]; else carrito[id] = nueva;
+  guardarCarrito();
 }
 
-function cambiarCantidad(id, delta) {
-  const nueva = (pedido[id] || 0) + delta;
-  if (nueva <= 0) delete pedido[id]; else pedido[id] = Math.min(nueva, 99);
-  guardarPedido();
-  renderPedido();
+/* ---------------------------------------------------------
+   Sesión y perfil
+   --------------------------------------------------------- */
+async function refrescarPerfil() {
+  const { data, error } = await api.obtenerPerfilActual();
+  if (error) {
+    // Regla del informe: ante un fallo al leer el perfil se degrada a 'cliente'.
+    estado.perfil = { id: null, correo: "", nombre: "Tu cuenta", rol: "cliente", degradado: true };
+    aviso("No pudimos leer tu perfil. Navegas con permisos de cliente.");
+  } else {
+    estado.perfil = data;
+    if (data?.degradado) aviso("No pudimos leer tu perfil. Navegas con permisos de cliente.");
+  }
+  pintarMenu();
+  pintarCuenta();
 }
 
-function lineasPedido() {
-  return Object.keys(pedido).map((id) => {
-    const prod = PRODUCTOS.find((p) => p.id === id);
-    return { prod, cantidad: pedido[id], subtotal: prod.precio * pedido[id] };
+async function salir(boton) {
+  await conBloqueo(boton, "Saliendo…", async () => {
+    const { error } = await api.cerrarSesion();
+    if (error) { aviso(error.message); return; }
+    carrito = {}; guardarCarrito();
+    await refrescarPerfil();
+    aviso("Cerraste sesión.");
+    ir("inicio");
   });
 }
 
-/* ---------- Catálogo ---------- */
+/* ---------------------------------------------------------
+   Cabecera: menú y cuenta (filtrados con puedever)
+   --------------------------------------------------------- */
+function pintarMenu() {
+  $("#menu-lista").innerHTML = MENU
+    .filter((m) => puedever(rol(), m.vista))
+    .map((m) => `<li><a href="#/${m.vista}" data-link="${m.vista}">${esc(m.texto)}</a></li>`)
+    .join("");
+  marcarMenuActivo();
+  $$("[data-solo-visitante]").forEach((el) => { el.hidden = rol() !== null; });
+}
+function marcarMenuActivo() {
+  $$("#menu-lista a").forEach((a) => {
+    if (a.dataset.link === estado.vista) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+}
+
+function pintarCuenta() {
+  const c = $("#cuenta");
+  if (!c) return;
+  const p = estado.perfil;
+  if (!p) {
+    c.innerHTML = `<a class="btn-cuenta" href="#/ingresar">Ingresar</a>`;
+    return;
+  }
+  const pill = puedever(rol(), "carrito")
+    ? `<a class="order-pill" href="#/carrito" aria-label="Ver carrito, ${unidadesCarrito()} unidades">Carrito <span id="contador-pedido">${unidadesCarrito()}</span></a>`
+    : "";
+  c.innerHTML = `
+    <div class="usuario">
+      <span class="usuario-nombre">${esc(p.nombre)}</span>
+      <span class="usuario-rol">${esc(NOMBRE_ROL[p.rol] || p.rol)}${p.degradado ? " (limitado)" : ""}</span>
+    </div>
+    <button type="button" class="btn-cuenta" id="btn-salir">Salir</button>
+    ${pill}`;
+  $("#btn-salir").addEventListener("click", (e) => salir(e.currentTarget));
+}
+
+/* ---------------------------------------------------------
+   Router por hash: #/vista?param=valor
+   --------------------------------------------------------- */
+function leerRuta() {
+  const [ruta, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
+  return { vista: ruta || "inicio", params: new URLSearchParams(query) };
+}
+function ir(vista, params = "") { location.hash = `#/${vista}${params ? "?" + params : ""}`; }
+
+const RENDER = {
+  inicio: renderInicio,
+  catalogo: renderCatalogo,
+  ingresar: async () => {},
+  carrito: renderCarrito,
+  "mis-pedidos": renderMisPedidos,
+  panel: renderPanel,
+  admin: renderAdmin
+};
+
+async function navegar() {
+  const { vista, params } = leerRuta();
+  let destino = vista;
+
+  if (!RENDER[vista]) {
+    destino = "sin-acceso";
+    $("#sin-acceso-texto").textContent = "La página que buscas no existe.";
+  } else if (!puedever(rol(), vista)) {
+    if (rol() === null && vista !== "ingresar") {
+      // Visitante sin sesión → vista unificada de ingreso
+      motivoIngreso("Ingresa con tu cuenta para continuar.");
+      sessionStorage.setItem("gabruso_volver", location.hash);
+      return ir("ingresar");
+    }
+    if (vista === "ingresar") return ir(vistaInicial(rol()));
+    destino = "sin-acceso";
+    $("#sin-acceso-texto").textContent = "Tu cuenta no tiene permiso para ver esta sección.";
+  }
+
+  const cambio = estado.vista !== destino;
+  estado.vista = destino;
+  $$(".vista").forEach((v) => { v.hidden = v.dataset.vista !== destino; });
+  marcarMenuActivo();
+  cerrarMenuMovil();
+  if (cambio) {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const h = $(`.vista[data-vista="${destino}"] h1`);
+    if (h && destino !== "inicio") { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+  Anim.vista(destino);
+  if (RENDER[destino]) await RENDER[destino](params);
+}
+
+/* ---------------------------------------------------------
+   Piezas compartidas
+   --------------------------------------------------------- */
+function bloqueError(mensaje, reintentar) {
+  const id = "r" + Math.random().toString(36).slice(2, 7);
+  setTimeout(() => { const b = document.getElementById(id); if (b) b.onclick = reintentar; });
+  return `<div class="estado-error" role="alert"><p>${esc(mensaje)}</p><button type="button" class="btn btn-ghost" id="${id}">Reintentar</button></div>`;
+}
+const cargando = (n = 4, clase = "esqueleto") => Array.from({ length: n }, () => `<div class="${clase}" aria-hidden="true"></div>`).join("");
+
+function selectorCantidad(id, cantidad, nombre) {
+  return `<span class="cantidad">
+    <button type="button" data-menos="${id}" aria-label="Quitar una unidad de ${esc(nombre)}">−</button>
+    <output aria-label="Cantidad de ${esc(nombre)}">${cantidad}</output>
+    <button type="button" data-mas="${id}" aria-label="Agregar una unidad de ${esc(nombre)}">+</button>
+  </span>`;
+}
+
+/** Botón de compra según el rol. */
+function accionProducto(p) {
+  const r = rol();
+  if (r === "operador" || r === "admin") return `<span class="stock-info">Stock hoy: ${p.stock_diario}</span>`;
+  if (p.stock_diario <= 0) return `<span class="stock-info agotado">Agotado hoy</span>`;
+  const n = carrito[p.idproducto];
+  if (r === "cliente" && n) return selectorCantidad(p.idproducto, n, p.nombre);
+  return `<button type="button" class="btn-agregar" data-agregar="${p.idproducto}" data-stock="${p.stock_diario}" aria-label="Agregar ${esc(p.nombre)} al carrito">Agregar</button>`;
+}
+
 function tarjetaProducto(p) {
-  return `<article class="producto">
-    <div class="producto-media">${ICONOS[p.icono]}</div>
+  return `<article class="producto" data-id="${p.idproducto}" data-cursor="+">
+    <div class="producto-media">
+      ${img(p.imagen_url, p.respaldo, p.nombre, 'loading="lazy" width="800" height="800"')}
+      <p class="categoria">${esc(p.categorias?.nombre)}</p>
+      ${p.bajo_pedido ? `<p class="etiqueta-bajo">Bajo pedido</p>` : ""}
+    </div>
     <div class="producto-body">
-      <p class="categoria">${p.categoria}</p>
-      <h3>${p.nombre}</h3>
-      <p class="detalle">${p.detalle}</p>
+      <h3>${esc(p.nombre)}</h3>
+      <p class="detalle">${esc(p.descripcion)}</p>
+      ${p.stock_diario > 0 && p.stock_diario <= 5 ? `<p class="quedan">Quedan ${p.stock_diario} hoy</p>` : ""}
       <div class="producto-pie">
-        <span class="precio">${moneda(p.precio)}</span>
-        <button type="button" class="btn-agregar" data-agregar="${p.id}" aria-label="Agregar ${p.nombre} al pedido">Agregar</button>
+        <span class="precio">${moneda(p.precio_venta)}</span>
+        <span class="accion">${accionProducto(p)}</span>
       </div>
     </div>
   </article>`;
 }
 
-let filtroActual = "Todos";
+/** Productos visibles en pantalla (para refrescar sus botones sin volver a pedirlos). */
+const productosEnPantalla = new Map();
 
-function renderCatalogo() {
-  const lista = PRODUCTOS.filter((p) => filtroActual === "Todos" || p.categoria === filtroActual);
-  $("#catalogo-grid").innerHTML = lista.map(tarjetaProducto).join("");
-  const n = lista.length;
-  $("#catalogo-estado").textContent =
-    `${n} ${n === 1 ? "producto" : "productos"}` + (filtroActual === "Todos" ? "" : ` en ${filtroActual}`);
+function refrescarAcciones(id) {
+  const p = productosEnPantalla.get(Number(id));
+  if (!p) return;
+  $$(`.producto[data-id="${id}"] .accion`).forEach((c) => { c.innerHTML = accionProducto(p); });
 }
 
-function renderEstrellas() {
-  $("#estrellas-lista").innerHTML = PRODUCTOS.filter((p) => p.estrella).map((p) =>
-    `<div class="estrella">
-      <div class="mini">${ICONOS[p.icono]}</div>
-      <div><h3>${p.nombre}</h3><p>${moneda(p.precio)}</p></div>
-    </div>`).join("");
-}
-
-function iniciarFiltros() {
-  const botones = document.querySelectorAll(".chip");
-  botones.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      filtroActual = btn.dataset.filtro;
-      botones.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-      renderCatalogo();
-    });
-  });
-  $("#catalogo-grid").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-agregar]");
-    if (!btn) return;
-    cambiarCantidad(btn.dataset.agregar, 1);
-    const original = btn.textContent;
-    btn.textContent = "Agregado";
-    setTimeout(() => { btn.textContent = original; }, 900);
-  });
-}
-
-/* ---------- Resumen del pedido ---------- */
-function renderPedido() {
-  const lineas = lineasPedido();
-  const cont = $("#resumen-lista");
-  const totalBox = $("#resumen-total");
-  const unidades = lineas.reduce((s, l) => s + l.cantidad, 0);
-  $("#contador-pedido").textContent = unidades;
-
-  if (!lineas.length) {
-    cont.innerHTML = `<p class="vacio">Aún no agregaste productos. Elige del <a href="#catalogo">catálogo</a> y aparecerán aquí.</p>`;
-    totalBox.hidden = true;
-    return;
+/* Clicks de agregar/quitar en todo el sitio */
+document.addEventListener("click", (e) => {
+  const agregar = e.target.closest("[data-agregar]");
+  const menos = e.target.closest("[data-menos]");
+  const mas = e.target.closest("[data-mas]");
+  if (agregar) {
+    const id = Number(agregar.dataset.agregar);
+    if (rol() !== "cliente") {
+      motivoIngreso("Ingresa o crea tu cuenta para comprar.");
+      sessionStorage.setItem("gabruso_volver", location.hash);
+      return ir("ingresar");
+    }
+    const p = productosEnPantalla.get(id);
+    Anim.volarAlPedido(agregar);
+    cambiarCarrito(id, 1, p?.stock_diario ?? 99);
+    refrescarAcciones(id);
+    if (p) aviso(`${p.nombre} agregado`, { imagen: p.imagen_url, respaldo: p.respaldo, accion: "Ver carrito", alAccion: () => ir("carrito") });
+    const nuevo = $(`.producto[data-id="${id}"] [data-mas]`);
+    if (nuevo && agregar.closest(".grid-productos")) nuevo.focus();
   }
-
-  cont.innerHTML = lineas.map(({ prod, cantidad, subtotal }) => `
-    <div class="item">
-      <span class="item-nombre">${prod.nombre}</span>
-      <span class="item-sub">${moneda(subtotal)}</span>
-      <span class="cantidad">
-        <button type="button" data-menos="${prod.id}" aria-label="Quitar una unidad de ${prod.nombre}">−</button>
-        <output aria-label="Cantidad de ${prod.nombre}">${cantidad}</output>
-        <button type="button" data-mas="${prod.id}" aria-label="Agregar una unidad de ${prod.nombre}">+</button>
-      </span>
-    </div>`).join("");
-
-  $("#total-monto").textContent = moneda(lineas.reduce((s, l) => s + l.subtotal, 0));
-  totalBox.hidden = false;
-}
-
-function iniciarResumen() {
-  $("#resumen-lista").addEventListener("click", (e) => {
-    const menos = e.target.closest("[data-menos]");
-    const mas = e.target.closest("[data-mas]");
-    if (menos) cambiarCantidad(menos.dataset.menos, -1);
-    if (mas) cambiarCantidad(mas.dataset.mas, 1);
-  });
-}
-
-/* ---------- Validación del formulario ---------- */
-const REGLAS = {
-  nombre(v) {
-    v = v.trim();
-    if (!v) return "Escribe tu nombre.";
-    if (v.length < 3) return "El nombre debe tener al menos 3 letras.";
-    if (!/^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' .-]{3,60}$/.test(v)) return "Usa solo letras en el nombre (máximo 60).";
-    return "";
-  },
-  telefono(v) {
-    const limpio = v.replace(/[\s-]/g, "");
-    if (!limpio) return "Escribe tu número de celular.";
-    if (!/^\d+$/.test(limpio)) return "El celular solo puede tener números.";
-    if (!/^9\d{8}$/.test(limpio)) return "El celular debe tener 9 dígitos y empezar con 9.";
-    return "";
-  },
-  direccion(v, form) {
-    if (form.entrega.value !== "Delivery") return "";
-    if (v.trim().length < 6) return "Escribe la dirección completa para el delivery.";
-    return "";
-  },
-  fecha(v) {
-    if (!v) return "Elige una fecha.";
-    if (v < fechaLocalISO()) return "La fecha no puede ser anterior a hoy.";
-    return "";
-  },
-  notas(v) {
-    if (v.length > 200) return "Las notas no pueden pasar de 200 caracteres.";
-    return "";
+  if (menos || mas) {
+    const id = Number((menos || mas).dataset[menos ? "menos" : "mas"]);
+    const p = productosEnPantalla.get(id);
+    if (mas && p && (carrito[id] || 0) >= p.stock_diario) { aviso(`Solo quedan ${p.stock_diario} unidades de ${p.nombre} para hoy.`); return; }
+    cambiarCarrito(id, menos ? -1 : 1, p?.stock_diario ?? 99);
+    refrescarAcciones(id);
+    if (estado.vista === "carrito") pintarCarrito();
   }
-};
-
-function validarCampo(form, nombre) {
-  const campo = form.elements[nombre];
-  const error = REGLAS[nombre](campo.value, form);
-  const caja = $("#error-" + nombre);
-  caja.textContent = error;
-  if (error) campo.setAttribute("aria-invalid", "true"); else campo.removeAttribute("aria-invalid");
-  return error === "";
-}
-
-function armarMensaje(form) {
-  const lineas = lineasPedido();
-  const total = lineas.reduce((s, l) => s + l.subtotal, 0);
-  const [a, m, d] = form.fecha.value.split("-");
-  const partes = [
-    "Hola, quiero hacer un pedido en Gabruso Panadería.",
-    "",
-    "*Pedido*",
-    ...lineas.map((l) => `- ${l.cantidad} x ${l.prod.nombre} (${moneda(l.subtotal)})`),
-    `Total referencial: ${moneda(total)}`,
-    "",
-    `*Nombre:* ${form.nombre.value.trim()}`,
-    `*Celular:* ${form.telefono.value.replace(/[\s-]/g, "")}`,
-    `*Entrega:* ${form.entrega.value}` + (form.entrega.value === "Delivery" ? ` (${form.direccion.value.trim()})` : ""),
-    `*Fecha:* ${d}/${m}/${a}`
-  ];
-  if (form.notas.value.trim()) partes.push(`*Notas:* ${form.notas.value.trim()}`);
-  return partes.join("\n");
-}
-
-function mostrarEstado(texto, tipo) {
-  const el = $("#estado-envio");
-  el.textContent = texto;
-  el.className = "estado" + (tipo ? " " + tipo : "");
-}
-
-function iniciarFormulario() {
-  const form = $("#form-pedido");
-  const campoDir = $("#campo-direccion");
-  const campos = ["nombre", "telefono", "direccion", "fecha", "notas"];
-
-  form.fecha.min = fechaLocalISO();
-
-  // Mostrar u ocultar la dirección según el tipo de entrega
-  form.querySelectorAll('input[name="entrega"]').forEach((radio) => {
-    radio.addEventListener("change", () => {
-      const delivery = form.entrega.value === "Delivery";
-      campoDir.hidden = !delivery;
-      form.direccion.required = delivery;
-      if (!delivery) { form.direccion.value = ""; validarCampo(form, "direccion"); }
-    });
-  });
-
-  // Validar mientras escribe (después de salir del campo la primera vez)
-  campos.forEach((nombre) => {
-    const campo = form.elements[nombre];
-    campo.addEventListener("blur", () => validarCampo(form, nombre));
-    campo.addEventListener("input", () => {
-      if (campo.getAttribute("aria-invalid") === "true") validarCampo(form, nombre);
-    });
-  });
-
-  // El celular solo acepta números
-  form.telefono.addEventListener("input", () => {
-    form.telefono.value = form.telefono.value.replace(/[^\d\s-]/g, "").slice(0, 11);
-  });
-
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    mostrarEstado("", "");
-
-    const resultados = campos.map((c) => validarCampo(form, c));
-    const primerError = campos.find((c, i) => !resultados[i]);
-
-    if (!lineasPedido().length) {
-      mostrarEstado("Agrega al menos un producto desde el catálogo antes de enviar.", "mal");
-      return;
-    }
-    if (primerError) {
-      mostrarEstado("Revisa los campos marcados en rojo.", "mal");
-      form.elements[primerError].focus();
-      return;
-    }
-    if (WHATSAPP_NUMERO === NUMERO_SIN_CONFIGURAR) {
-      mostrarEstado("Falta configurar el número de WhatsApp en js/main.js (constante WHATSAPP_NUMERO).", "mal");
-      return;
-    }
-
-    const url = `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(armarMensaje(form))}`;
-    const ventana = window.open(url, "_blank");
-    if (ventana) {
-      ventana.opener = null;
-      mostrarEstado("Listo. Se abrió WhatsApp con tu pedido. Envíalo desde ahí para confirmarlo.", "ok");
-    } else {
-      // El navegador bloqueó la ventana emergente: ofrecer un enlace directo
-      const el = $("#estado-envio");
-      el.className = "estado ok";
-      el.innerHTML = `Tu pedido está listo. <a href="${url}" target="_blank" rel="noopener">Abrir WhatsApp</a>`;
-    }
-  });
-}
-
-/* ---------- Menú móvil ---------- */
-function iniciarMenu() {
-  const boton = $(".nav-toggle");
-  const menu = $("#menu");
-  const cerrar = () => {
-    menu.classList.remove("abierto");
-    boton.setAttribute("aria-expanded", "false");
-    boton.querySelector(".sr-only").textContent = "Abrir menú";
-  };
-  boton.addEventListener("click", () => {
-    const abierto = menu.classList.toggle("abierto");
-    boton.setAttribute("aria-expanded", String(abierto));
-    boton.querySelector(".sr-only").textContent = abierto ? "Cerrar menú" : "Abrir menú";
-  });
-  menu.addEventListener("click", (e) => { if (e.target.closest("a")) cerrar(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrar(); });
-}
-
-/* ---------- Inicio ---------- */
-document.addEventListener("DOMContentLoaded", () => {
-  cargarPedido();
-  renderEstrellas();
-  renderCatalogo();
-  renderPedido();
-  iniciarFiltros();
-  iniciarResumen();
-  iniciarFormulario();
-  iniciarMenu();
-  iniciarLogin();
-  $("#anio").textContent = new Date().getFullYear();
 });
 
+/* ---------------------------------------------------------
+   INICIO (vitrina)
+   --------------------------------------------------------- */
+let destacadosCargados = false;
+async function renderInicio() {
+  if (destacadosCargados) return;
+  const cont = $("#estrellas-lista");
+  cont.innerHTML = cargando(5, "esqueleto esqueleto-pieza");
+  const { data, error } = await api.listarProductos({ soloDestacados: true });
+  cont.removeAttribute("aria-busy");
+  if (error) { cont.innerHTML = bloqueError(error.message, renderInicio); return; }
+  destacadosCargados = true;
+  data.forEach((p) => productosEnPantalla.set(p.idproducto, p));
+  cont.innerHTML = data.map((p, i) => `
+    <article class="pieza" data-id="${p.idproducto}" data-cursor="+">
+      <div class="pieza-top"><span>${String(i + 1).padStart(2, "0")}</span><span>${esc(p.categorias?.nombre)}</span></div>
+      <div class="pieza-media">${img(p.imagen_url, p.respaldo, p.nombre, 'width="800" height="800"')}</div>
+      <div class="pieza-pie">
+        <div><h3>${esc(p.nombre)}</h3><p class="precio">${moneda(p.precio_venta)}</p></div>
+        <a class="mas" href="#/catalogo?cat=${p.idcategoria}" aria-label="Ver ${esc(p.nombre)} en el catálogo">→</a>
+      </div>
+    </article>`).join("");
+  Anim.destacados();
+}
 
-/* ---------- Ventana de inicio de sesión ---------- */
-function iniciarLogin() {
-  const dialogo = $("#dialogo-login");
-  const abrir = $("#abrir-login");
-  const cerrar = $("#cerrar-login");
-  const form = $("#form-login");
-  const mensaje = $("#login-mensaje");
+/* ---------------------------------------------------------
+   CATÁLOGO
+   --------------------------------------------------------- */
+async function asegurarCategorias() {
+  if (estado.categorias.length) return true;
+  const { data, error } = await api.listarCategorias();
+  if (error) return false;
+  estado.categorias = data;
+  const f = $("#filtros");
+  f.insertAdjacentHTML("beforeend",
+    `<button type="button" class="chip" data-filtro="" aria-pressed="true">Todas</button>` +
+    data.map((c) => `<button type="button" class="chip" data-filtro="${c.idcategoria}" aria-pressed="false">${esc(c.nombre)}</button>`).join(""));
+  $$(".chip", f).forEach((b) => b.addEventListener("click", () => {
+    ir("catalogo", b.dataset.filtro ? "cat=" + b.dataset.filtro : "");
+  }));
+  return true;
+}
 
-  if (!dialogo || !abrir || !cerrar || !form || !mensaje) return;
+let esperaBusqueda = null;
+$("#buscar").addEventListener("input", (e) => {
+  clearTimeout(esperaBusqueda);
+  esperaBusqueda = setTimeout(() => { estado.catalogo.texto = e.target.value; cargarCatalogo(true); }, 250);
+});
 
-  abrir.addEventListener("click", () => {
-    mensaje.textContent = "El acceso seguro debe configurarse antes de habilitar cuentas.";
-    mensaje.classList.remove("error");
-    dialogo.showModal();
-    $("#login-correo").focus();
+async function renderCatalogo(params) {
+  const ok = await asegurarCategorias();
+  if (!ok) { $("#catalogo-grid").innerHTML = bloqueError("No pudimos cargar las categorías. Revisa tu conexión.", () => renderCatalogo(params)); return; }
+  estado.catalogo.cat = params.get("cat") ? Number(params.get("cat")) : null;
+  const activo = $(`.chip[data-filtro="${estado.catalogo.cat ?? ""}"]`, $("#filtros"));
+  $$(".chip", $("#filtros")).forEach((b) => b.setAttribute("aria-pressed", String(b === activo)));
+  Anim.indicador(activo);
+  const cat = estado.categorias.find((c) => c.idcategoria === estado.catalogo.cat);
+  $("#catalogo-intro").textContent = cat ? cat.descripcion : "Filtra por categoría, busca y agrega al carrito.";
+  await cargarCatalogo(false);
+}
+
+let pedidoCatalogo = 0;
+async function cargarCatalogo(conSalida) {
+  const n = ++pedidoCatalogo;
+  const grid = $("#catalogo-grid");
+  if (conSalida) await Anim.salidaTarjetas(grid);
+  grid.setAttribute("aria-busy", "true");
+  if (!grid.querySelector(".producto")) grid.innerHTML = cargando(8);
+  const { data, error } = await api.listarProductos({ idcategoria: estado.catalogo.cat, texto: estado.catalogo.texto });
+  if (n !== pedidoCatalogo) return; // llegó una respuesta más nueva
+  grid.removeAttribute("aria-busy");
+  if (error) { grid.innerHTML = bloqueError(error.message, () => cargarCatalogo(false)); return; }
+  data.forEach((p) => productosEnPantalla.set(p.idproducto, p));
+  const t = estado.catalogo.texto.trim();
+  grid.innerHTML = data.length
+    ? data.map(tarjetaProducto).join("")
+    : `<div class="vacio-busqueda"><p>No encontramos productos${t ? ` para “${esc(t)}”` : ""} en esta categoría.</p>
+       <button type="button" class="btn btn-ghost" id="limpiar-busqueda">Ver todo el catálogo</button></div>`;
+  $("#limpiar-busqueda")?.addEventListener("click", () => { $("#buscar").value = ""; estado.catalogo.texto = ""; ir("catalogo"); });
+  $("#catalogo-estado").textContent = `${data.length} ${data.length === 1 ? "producto" : "productos"}${t ? ` · búsqueda “${t}”` : ""}`;
+  Anim.catalogo(grid);
+}
+
+/* ---------------------------------------------------------
+   CARRITO (cliente)
+   --------------------------------------------------------- */
+async function renderCarrito() {
+  const lista = $("#carrito-lista");
+  mostrarAlerta($("#carrito-alerta"), "");
+  if (!unidadesCarrito()) { pintarCarrito(); return; }
+  lista.innerHTML = cargando(3, "esqueleto esqueleto-fila");
+  const { data, error } = await api.listarProductos({});
+  if (error) { lista.innerHTML = bloqueError(error.message, renderCarrito); return; }
+  data.forEach((p) => productosEnPantalla.set(p.idproducto, p));
+  // Quita del carrito lo que ya no existe
+  Object.keys(carrito).forEach((id) => { if (!productosEnPantalla.has(Number(id))) delete carrito[id]; });
+  guardarCarrito();
+  pintarCarrito();
+}
+
+function pintarCarrito() {
+  const lista = $("#carrito-lista");
+  const lineas = Object.entries(carrito).map(([id, cant]) => ({ p: productosEnPantalla.get(Number(id)), cant })).filter((l) => l.p);
+  const btn = $("#btn-confirmar");
+  if (!lineas.length) {
+    lista.innerHTML = `<div class="vacio">${img("https://images.unsplash.com/photo-1772758632784-7ccc90aa5328?auto=format&fit=crop&w=300&h=300&q=70", "img/pan-frances.svg", "")}
+      <p>Tu carrito está vacío.</p><a class="btn btn-fuego" href="#/catalogo">Ir al catálogo</a></div>`;
+    $("#carrito-totales").innerHTML = "";
+    btn.disabled = true;
+    return;
+  }
+  btn.disabled = false;
+  lista.innerHTML = lineas.map(({ p, cant }) => `
+    <div class="item" data-id="${p.idproducto}">
+      ${img(p.imagen_url, p.respaldo, "", 'width="52" height="52"')}
+      <span class="item-nombre">${esc(p.nombre)}${p.bajo_pedido ? ' <small class="etiqueta-mini">Bajo pedido</small>' : ""}</span>
+      <span class="item-sub">${moneda(p.precio_venta * cant)}</span>
+      ${selectorCantidad(p.idproducto, cant, p.nombre)}
+    </div>`).join("");
+  // Estimado (el cálculo oficial lo hace confirmarPedido en el servidor)
+  const subtotal = lineas.reduce((s, l) => s + l.p.precio_venta * l.cant, 0);
+  const unidades = lineas.reduce((s, l) => s + l.cant, 0);
+  const aplica = unidades >= REGLAS.unidadesDescuento || lineas.some((l) => l.p.bajo_pedido);
+  const desc = aplica ? subtotal * REGLAS.porcentajeDescuento : 0;
+  const faltan = REGLAS.unidadesDescuento - unidades;
+  $("#carrito-totales").innerHTML = `
+    <div><dt>Subtotal (${unidades} u.)</dt><dd>${moneda(subtotal)}</dd></div>
+    <div><dt>Descuento por volumen</dt><dd>${aplica ? "− " + moneda(desc) : "—"}</dd></div>
+    <div><dt>Envío</dt><dd>Se cotiza después</dd></div>
+    <div class="total-fila"><dt>Total referencial</dt><dd>${moneda(subtotal - desc)}</dd></div>
+    ${!aplica && faltan > 0 && faltan <= 6 ? `<p class="pista">Agrega ${faltan} ${faltan === 1 ? "unidad" : "unidades"} más y obtienes 10% de descuento.</p>` : ""}`;
+}
+
+$("#btn-confirmar").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  const alerta = $("#carrito-alerta");
+  conBloqueo(btn, "Confirmando…", async () => {
+    const items = Object.entries(carrito).map(([idproducto, cantidad]) => ({ idproducto: Number(idproducto), cantidad }));
+    const { data, error } = await api.confirmarPedido(items, { notas: $("#carrito-notas").value });
+    if (error) {
+      mostrarAlerta(alerta, error.message);
+      if (error.idproducto) { // stock insuficiente: recarga precios/stock reales
+        const r = await api.listarProductos({});
+        if (!r.error) r.data.forEach((p) => productosEnPantalla.set(p.idproducto, p));
+        pintarCarrito();
+      }
+      return;
+    }
+    carrito = {}; guardarCarrito();
+    $("#carrito-notas").value = "";
+    aviso(`Pedido #${data.idpedido} confirmado. Ahora cotiza el envío.`);
+    ir("mis-pedidos", "abrir=" + data.idpedido);
   });
+});
 
-  cerrar.addEventListener("click", () => dialogo.close());
-  dialogo.addEventListener("click", (e) => {
-    if (e.target === dialogo) dialogo.close();
-  });
+/* ---------------------------------------------------------
+   Tarjetas de pedido (cliente, operador y admin)
+   --------------------------------------------------------- */
+function tarjetaPedido(p, { mostrarCliente = false } = {}) {
+  const accion = {
+    cliente: { pendiente: "Cotizar envío", cotizado: "Pagar" },
+    operador: { pendiente: "Cotizar", pagado: "Preparar", en_preparacion: "Entregar" },
+    admin: {}
+  }[rol()]?.[p.estado];
+  return `<article class="pedido-card" data-pedido="${p.idpedido}">
+    <div class="pedido-cab">
+      <p class="pedido-num">Pedido #${p.idpedido}</p>
+      ${badgeEstado(p.estado)}
+    </div>
+    <p class="pedido-meta">${esc(fecha(p.fecha_pedido))} · ${p.unidades} u.${mostrarCliente ? ` · ${esc(p.cliente.nombre)}` : ""}${p.zonas_envio ? ` · ${esc(p.zonas_envio.nombre)}` : ""}</p>
+    <div class="pedido-pie">
+      <strong>${moneda(p.total)}</strong>
+      <button type="button" class="btn ${accion ? "btn-fuego" : "btn-ghost"} btn-sm" data-ver-pedido="${p.idpedido}">${esc(accion || "Ver detalle")}</button>
+    </div>
+  </article>`;
+}
 
-  form.addEventListener("submit", (e) => {
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-ver-pedido]");
+  if (b) abrirDetallePedido(Number(b.dataset.verPedido));
+});
+
+async function recargarListaActual() {
+  if (estado.vista === "mis-pedidos") await renderMisPedidos(new URLSearchParams());
+  if (estado.vista === "panel") await renderPanel();
+  if (estado.vista === "admin" && estado.adminTab === "pedidos") await renderAdminTab();
+}
+
+/* ---------------------------------------------------------
+   Detalle de pedido: cotizar, pagar, cambiar estado
+   --------------------------------------------------------- */
+async function asegurarZonas() {
+  if (estado.zonas.length) return true;
+  const { data, error } = await api.listarZonasEnvio();
+  if (error) return false;
+  estado.zonas = data;
+  return true;
+}
+
+async function abrirDetallePedido(idpedido) {
+  const body = abrirModal(`Pedido #${idpedido}`, cargando(3, "esqueleto esqueleto-fila"));
+  const [{ data: p, error }] = await Promise.all([api.obtenerDetallePedido(idpedido), asegurarZonas()]);
+  if (error) { body.innerHTML = bloqueError(error.message, () => abrirDetallePedido(idpedido)); return; }
+
+  const r = rol();
+  const puedeCotizar = ["pendiente", "cotizado"].includes(p.estado) && ["cliente", "operador", "admin"].includes(r);
+  const puedePagar = p.estado === "cotizado" && (r === "cliente" || r === "admin");
+  const siguiente = { pagado: ["en_preparacion", "Iniciar preparación"], en_preparacion: ["entregado", "Marcar como entregado"] }[p.estado];
+  const puedeAvanzar = siguiente && (r === "operador" || r === "admin");
+  const puedeCancelar = (r === "cliente" && ["pendiente", "cotizado"].includes(p.estado)) || ((r === "operador" || r === "admin") && ["pendiente", "cotizado", "pagado"].includes(p.estado));
+
+  body.innerHTML = `
+    <div class="detalle-cab">${badgeEstado(p.estado)}<span>${esc(fecha(p.fecha_pedido))}</span>
+      ${r !== "cliente" ? `<span>Cliente: ${esc(p.cliente.nombre)}</span><span>Operador: ${esc(p.operador.nombre)}</span>` : ""}</div>
+    <div class="detalle-items">
+      ${p.pedido_detalle.map((d) => `
+        <div class="item">
+          ${img(d.productos.imagen_url, d.productos.respaldo, "", 'width="52" height="52"')}
+          <span class="item-nombre">${esc(d.productos.nombre)}</span>
+          <span class="item-sub">${moneda(d.subtotal)}</span>
+          <span class="item-cant">${d.cantidad} × ${moneda(d.precio_unitario)}</span>
+        </div>`).join("")}
+    </div>
+    ${p.notas ? `<p class="detalle-notas"><strong>Notas:</strong> ${esc(p.notas)}</p>` : ""}
+    <dl class="totales">
+      <div><dt>Subtotal</dt><dd>${moneda(p.subtotal)}</dd></div>
+      <div><dt>Descuento por volumen</dt><dd>${p.descuento ? "− " + moneda(p.descuento) : "—"}</dd></div>
+      <div><dt>Envío${p.zonas_envio ? ` (${esc(p.zonas_envio.nombre)})` : ""}</dt><dd>${p.idzona ? moneda(p.costo_envio) : "Por cotizar"}</dd></div>
+      <div class="total-fila"><dt>Total</dt><dd>${moneda(p.total)}</dd></div>
+    </dl>
+    ${p.metodo_pago ? `<p class="detalle-notas">Pagado con <strong>${esc(p.metodo_pago)}</strong>${p.fecha_pago ? ` el ${esc(fecha(p.fecha_pago))}` : ""}.</p>` : ""}
+
+    ${puedeCotizar ? `
+    <form class="bloque-accion" id="form-cotizar" novalidate>
+      <h3>${p.estado === "cotizado" ? "Cambiar zona de envío" : "Cotizar envío"}</h3>
+      <div class="zonas">
+        ${estado.zonas.map((z) => `<label class="opcion"><input type="radio" name="zona" value="${z.idzona}" ${z.idzona === p.idzona ? "checked" : ""}>
+          <span><strong>${esc(z.nombre)}</strong><small>${z.tarifa ? moneda(z.tarifa) : "Gratis"} · ${esc(z.tiempo_estimado)}</small></span></label>`).join("")}
+      </div>
+      <p class="alerta" role="alert" hidden></p>
+      <button type="submit" class="btn ${p.estado === "pendiente" ? "btn-fuego" : "btn-ghost"}">Cotizar envío</button>
+    </form>` : ""}
+
+    ${puedePagar ? `
+    <form class="bloque-accion" id="form-pagar" novalidate>
+      <h3>Pagar ${moneda(p.total)}</h3>
+      <div class="zonas metodos">
+        ${api.METODOS_PAGO.map((m, i) => `<label class="opcion"><input type="radio" name="metodo" value="${esc(m)}" ${i === 0 ? "checked" : ""}><span><strong>${esc(m)}</strong></span></label>`).join("")}
+      </div>
+      <p class="ayuda">Pago simulado: no se cobra dinero real.</p>
+      <p class="alerta" role="alert" hidden></p>
+      <button type="submit" class="btn btn-fuego btn-block">Pagar ${moneda(p.total)}</button>
+    </form>` : ""}
+
+    ${puedeAvanzar || puedeCancelar ? `
+    <div class="bloque-accion acciones-estado">
+      <p class="alerta" role="alert" hidden></p>
+      <div class="fila-botones">
+        ${puedeAvanzar ? `<button type="button" class="btn btn-fuego" data-estado="${siguiente[0]}">${siguiente[1]}</button>` : ""}
+        ${puedeCancelar ? `<button type="button" class="btn btn-peligro" data-estado="cancelado">Cancelar pedido</button>` : ""}
+      </div>
+    </div>` : ""}`;
+
+  const fc = $("#form-cotizar", body);
+  fc?.addEventListener("submit", (e) => {
     e.preventDefault();
-    mensaje.textContent = "La pantalla está preparada, pero aún falta conectar un servicio de autenticación seguro. No se ha iniciado sesión.";
-    mensaje.classList.add("error");
+    const zona = fc.zona.value;
+    if (!zona) { mostrarAlerta($(".alerta", fc), "Elige una zona de envío."); return; }
+    conBloqueo(fc, "Cotizando…", async () => {
+      const { error } = await api.cotizarEnvio(idpedido, Number(zona));
+      if (error) { mostrarAlerta($(".alerta", fc), error.message); return; }
+      aviso("Envío cotizado.");
+      await abrirDetallePedido(idpedido);
+      recargarListaActual();
+    });
+  });
+
+  const fp = $("#form-pagar", body);
+  fp?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    conBloqueo(fp, "Procesando pago…", async () => {
+      const { error } = await api.pagarPedido(idpedido, fp.metodo.value);
+      if (error) { mostrarAlerta($(".alerta", fp), error.message); return; }
+      aviso(`Pago registrado. ¡Gracias! Tu pedido #${idpedido} pasa a preparación.`);
+      Anim.celebrar();
+      await abrirDetallePedido(idpedido);
+      recargarListaActual();
+    });
+  });
+
+  const acc = $(".acciones-estado", body);
+  acc?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-estado]");
+    if (!b) return;
+    conBloqueo(acc, "Guardando…", async () => {
+      const { error } = await api.actualizarEstadoPedido(idpedido, b.dataset.estado);
+      if (error) { mostrarAlerta($(".alerta", acc), error.message); return; }
+      aviso(b.dataset.estado === "cancelado" ? `Pedido #${idpedido} cancelado.` : `Pedido #${idpedido}: ${ESTADOS[b.dataset.estado].texto.toLowerCase()}.`);
+      await abrirDetallePedido(idpedido);
+      recargarListaActual();
+    });
   });
 }
+
+/* ---------------------------------------------------------
+   MIS PEDIDOS (cliente)
+   --------------------------------------------------------- */
+async function renderMisPedidos(params) {
+  const cont = $("#mis-pedidos-lista");
+  if (!cont.querySelector(".pedido-card")) cont.innerHTML = cargando(3, "esqueleto esqueleto-pedido");
+  const { data, error } = await api.listarPedidos();
+  if (error) { cont.innerHTML = bloqueError(error.message, () => renderMisPedidos(params)); return; }
+  cont.innerHTML = data.length
+    ? data.map((p) => tarjetaPedido(p)).join("")
+    : `<div class="vacio"><p>Aún no tienes pedidos.</p><a class="btn btn-fuego" href="#/catalogo">Ir al catálogo</a></div>`;
+  Anim.lista(cont);
+  const abrir = params?.get?.("abrir");
+  if (abrir) { history.replaceState(null, "", "#/mis-pedidos"); abrirDetallePedido(Number(abrir)); }
+}
+
+/* ---------------------------------------------------------
+   PANEL OPERADOR
+   --------------------------------------------------------- */
+const FILTROS_PANEL = [
+  ["activos", "Activos", (p) => ["pendiente", "cotizado", "pagado", "en_preparacion"].includes(p.estado)],
+  ["pendiente", "Por cotizar", (p) => p.estado === "pendiente"],
+  ["pagado", "Por preparar", (p) => p.estado === "pagado"],
+  ["en_preparacion", "En preparación", (p) => p.estado === "en_preparacion"],
+  ["entregado", "Entregados", (p) => p.estado === "entregado"],
+  ["todos", "Todos", () => true]
+];
+
+async function renderPanel() {
+  const cont = $("#panel-lista");
+  if (!cont.querySelector(".pedido-card")) cont.innerHTML = cargando(4, "esqueleto esqueleto-pedido");
+  const { data, error } = await api.listarPedidos();
+  if (error) { cont.innerHTML = bloqueError(error.message, renderPanel); return; }
+
+  const hoy = new Date().toDateString();
+  const cuenta = (f) => data.filter(f).length;
+  $("#panel-kpis").innerHTML = [
+    ["Asignados activos", cuenta(FILTROS_PANEL[0][2])],
+    ["Por cotizar", cuenta((p) => p.estado === "pendiente")],
+    ["Por preparar", cuenta((p) => p.estado === "pagado")],
+    ["Entregados hoy", cuenta((p) => p.estado === "entregado" && new Date(p.fecha_pedido).toDateString() === hoy)]
+  ].map(([t, v]) => `<div class="kpi"><p>${esc(t)}</p><strong>${v}</strong></div>`).join("");
+
+  $("#panel-filtros").innerHTML = FILTROS_PANEL.map(([k, t, f]) =>
+    `<button type="button" class="chip" data-pf="${k}" aria-pressed="${estado.panelFiltro === k}">${esc(t)} <small>${cuenta(f)}</small></button>`).join("");
+  const filtro = FILTROS_PANEL.find((x) => x[0] === estado.panelFiltro)[2];
+  const lista = data.filter(filtro);
+  cont.innerHTML = lista.length
+    ? lista.map((p) => tarjetaPedido(p, { mostrarCliente: true })).join("")
+    : `<div class="vacio"><p>No hay pedidos en este grupo.</p></div>`;
+  Anim.lista(cont);
+}
+$("#panel-filtros").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pf]");
+  if (b) { estado.panelFiltro = b.dataset.pf; renderPanel(); }
+});
+
+/* ---------------------------------------------------------
+   ADMIN (intranet)
+   --------------------------------------------------------- */
+async function renderAdmin() {
+  $$(".pestanas-admin [data-tab]").forEach((b) => {
+    const sel = b.dataset.tab === estado.adminTab;
+    b.setAttribute("aria-selected", String(sel));
+    b.tabIndex = sel ? 0 : -1;
+  });
+  await renderAdminTab();
+}
+$(".pestanas-admin").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (b) { estado.adminTab = b.dataset.tab; renderAdmin(); }
+});
+
+async function renderAdminTab() {
+  const panel = $("#admin-panel");
+  panel.innerHTML = cargando(4, "esqueleto esqueleto-fila");
+  await { indicadores: adminIndicadores, productos: adminProductos, pedidos: adminPedidos, monitoreo: adminMonitoreo }[estado.adminTab](panel);
+  Anim.lista(panel);
+}
+
+async function adminIndicadores(panel) {
+  const { data: d, error } = await api.obtenerIndicadores();
+  if (error) { panel.innerHTML = bloqueError(error.message, renderAdminTab); return; }
+  const max = Math.max(1, ...d.ventas_por_dia.map((x) => x.ventas));
+  const maxTop = Math.max(1, ...d.productos_mas_pedidos.map((x) => x.unidades));
+  panel.innerHTML = `
+    <div class="kpis">
+      <div class="kpi kpi-destacado"><p>Ventas del día</p><strong>${moneda(d.ventas_hoy)}</strong></div>
+      <div class="kpi"><p>Pedidos de hoy</p><strong>${d.pedidos_hoy}</strong></div>
+      <div class="kpi"><p>Ticket promedio</p><strong>${moneda(d.ticket_promedio)}</strong></div>
+      <div class="kpi"><p>Margen bruto (7 días)</p><strong>${moneda(d.margen_bruto)}</strong></div>
+      <div class="kpi"><p>Por cotizar o pagar</p><strong>${d.pendientes}</strong></div>
+    </div>
+    <div class="admin-grid">
+      <div class="ventana">
+        <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Ventas últimos 7 días</span></div>
+        <div class="resumen-body">
+          <div class="barras" role="img" aria-label="Ventas por día: ${d.ventas_por_dia.map((x) => `${x.etiqueta} ${moneda(x.ventas)}`).join(", ")}">
+            ${d.ventas_por_dia.map((x) => `<div class="barra"><span class="barra-valor">${x.ventas ? moneda(x.ventas) : "—"}</span><span class="barra-fill" style="--h:${(x.ventas / max) * 100}%"></span><span class="barra-dia">${esc(x.etiqueta)}</span></div>`).join("")}
+          </div>
+          <p class="ayuda">Total pagado en 7 días: <strong>${moneda(d.ventas_7_dias)}</strong></p>
+        </div>
+      </div>
+      <div class="ventana">
+        <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Productos más pedidos</span></div>
+        <div class="resumen-body">
+          <ol class="ranking">${d.productos_mas_pedidos.map((x) => `<li><span>${esc(x.nombre)}</span><span class="ranking-barra" style="--w:${(x.unidades / maxTop) * 100}%"></span><strong>${x.unidades} u.</strong></li>`).join("") || "<li>Sin ventas aún.</li>"}</ol>
+          ${d.productos_por_reponer.length ? `<h3 class="sub">Por reponer (stock ≤ 5)</h3><ul class="reponer">${d.productos_por_reponer.map((x) => `<li>${esc(x.nombre)} <strong>${x.stock_diario}</strong></li>`).join("")}</ul>` : ""}
+        </div>
+      </div>
+    </div>`;
+}
+
+let adminFiltroProd = { cat: "", texto: "" };
+async function adminProductos(panel) {
+  await asegurarCategorias();
+  const { data, error } = await api.listarProductos({ incluirInactivos: true, idcategoria: adminFiltroProd.cat || null, texto: adminFiltroProd.texto });
+  if (error) { panel.innerHTML = bloqueError(error.message, renderAdminTab); return; }
+  data.forEach((p) => productosEnPantalla.set(p.idproducto, p));
+  panel.innerHTML = `
+    <div class="barra-herramientas">
+      <label class="campo-inline">Categoría
+        <select id="adm-cat"><option value="">Todas</option>${estado.categorias.map((c) => `<option value="${c.idcategoria}" ${String(c.idcategoria) === String(adminFiltroProd.cat) ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select>
+      </label>
+      <label class="campo-inline">Buscar <input id="adm-texto" type="search" value="${esc(adminFiltroProd.texto)}" placeholder="Nombre…"></label>
+      <button type="button" class="btn btn-fuego" id="adm-nuevo">+ Nuevo producto</button>
+    </div>
+    <div class="tabla-wrap">
+      <table class="tabla">
+        <thead><tr><th>Producto</th><th>Categoría</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Margen</th><th class="num">Stock hoy</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <tbody>${data.map((p) => {
+          const margen = p.precio_venta ? ((p.precio_venta - p.costo_produccion) / p.precio_venta) * 100 : 0;
+          return `<tr class="${p.activo ? "" : "inactivo"}">
+            <td><div class="celda-prod">${img(p.imagen_url, p.respaldo, "", 'width="40" height="40" loading="lazy"')}<span>${esc(p.nombre)}${p.bajo_pedido ? ' <small class="etiqueta-mini">Bajo pedido</small>' : ""}</span></div></td>
+            <td>${esc(p.categorias?.nombre)}</td>
+            <td class="num">${moneda(p.costo_produccion)}</td>
+            <td class="num">${moneda(p.precio_venta)}</td>
+            <td class="num ${margen < 30 ? "bajo" : ""}">${margen.toFixed(0)} %</td>
+            <td class="num ${p.stock_diario <= 5 ? "bajo" : ""}">${p.stock_diario}</td>
+            <td>${p.activo ? '<span class="badge badge-entregado">Activo</span>' : '<span class="badge badge-cancelado">Inactivo</span>'}</td>
+            <td class="acciones-tabla">
+              <button type="button" class="btn-mini" data-editar="${p.idproducto}">Editar</button>
+              <button type="button" class="btn-mini" data-activo="${p.idproducto}">${p.activo ? "Desactivar" : "Activar"}</button>
+              <button type="button" class="btn-mini peligro" data-eliminar="${p.idproducto}">Eliminar</button>
+            </td></tr>`;
+        }).join("")}</tbody>
+      </table>
+    </div>
+    <p class="ayuda">${data.length} productos. El costo de producción y el margen solo los ve el administrador.</p>`;
+
+  $("#adm-cat").addEventListener("change", (e) => { adminFiltroProd.cat = e.target.value; renderAdminTab(); });
+  let t = null;
+  $("#adm-texto").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { adminFiltroProd.texto = e.target.value; renderAdminTab().then(() => { const i = $("#adm-texto"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 300); });
+  $("#adm-nuevo").addEventListener("click", () => formularioProducto(null));
+}
+
+$("#admin-panel").addEventListener("click", (e) => {
+  const ed = e.target.closest("[data-editar]");
+  const ac = e.target.closest("[data-activo]");
+  const el = e.target.closest("[data-eliminar]");
+  if (ed) formularioProducto(productosEnPantalla.get(Number(ed.dataset.editar)));
+  if (ac) {
+    const p = productosEnPantalla.get(Number(ac.dataset.activo));
+    conBloqueo(ac, "…", async () => {
+      const { error } = await api.actualizarProducto(p.idproducto, { activo: !p.activo });
+      if (error) { aviso(error.message); return; }
+      aviso(`${p.nombre} ${p.activo ? "desactivado" : "activado"}.`);
+      renderAdminTab();
+    });
+  }
+  if (el) confirmarEliminar(productosEnPantalla.get(Number(el.dataset.eliminar)));
+});
+
+function confirmarEliminar(p) {
+  const body = abrirModal("Eliminar producto", `
+    <p>¿Eliminar <strong>${esc(p.nombre)}</strong> del catálogo? Esta acción no se puede deshacer.</p>
+    <p class="alerta" role="alert" hidden></p>
+    <div class="fila-botones"><button type="button" class="btn btn-peligro" id="si-eliminar">Sí, eliminar</button><button type="button" class="btn btn-ghost" data-cerrar-modal>Cancelar</button></div>`);
+  $("#si-eliminar", body).addEventListener("click", (e) => conBloqueo(e.currentTarget.parentElement, "Eliminando…", async () => {
+    const { error } = await api.eliminarProducto(p.idproducto);
+    if (error) { mostrarAlerta($(".alerta", body), error.message); return; }
+    cerrarModal();
+    aviso(`${p.nombre} eliminado.`);
+    renderAdminTab();
+  }));
+}
+
+function formularioProducto(p) {
+  const v = p || { nombre: "", descripcion: "", idcategoria: estado.categorias[0]?.idcategoria, costo_produccion: "", precio_venta: "", stock_diario: 0, bajo_pedido: false, destacado: false, activo: true, imagen_url: "" };
+  const body = abrirModal(p ? `Editar: ${p.nombre}` : "Nuevo producto", `
+    <form id="form-producto" class="form-producto" novalidate>
+      <div class="campo"><label for="fp-nombre">Nombre</label><input id="fp-nombre" name="nombre" required maxlength="80" value="${esc(v.nombre)}"></div>
+      <div class="campo"><label for="fp-desc">Descripción</label><textarea id="fp-desc" name="descripcion" rows="2" maxlength="200">${esc(v.descripcion)}</textarea></div>
+      <div class="campos-2">
+        <div class="campo"><label for="fp-cat">Categoría</label><select id="fp-cat" name="idcategoria">${estado.categorias.map((c) => `<option value="${c.idcategoria}" ${c.idcategoria === v.idcategoria ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></div>
+        <div class="campo"><label for="fp-stock">Stock diario</label><input id="fp-stock" name="stock_diario" type="number" min="0" step="1" inputmode="numeric" value="${esc(v.stock_diario)}"></div>
+        <div class="campo"><label for="fp-costo">Costo de producción (S/)</label><input id="fp-costo" name="costo_produccion" type="number" min="0" step="0.10" inputmode="decimal" value="${esc(v.costo_produccion)}"></div>
+        <div class="campo"><label for="fp-precio">Precio de venta (S/)</label><input id="fp-precio" name="precio_venta" type="number" min="0.10" step="0.10" inputmode="decimal" value="${esc(v.precio_venta)}"></div>
+      </div>
+      <div class="campo"><label for="fp-img">URL de la imagen (opcional)</label><input id="fp-img" name="imagen_url" type="url" placeholder="https://… o img/archivo.jpg" value="${esc(v.imagen_url)}"></div>
+      <div class="checks">
+        <label><input type="checkbox" name="bajo_pedido" ${v.bajo_pedido ? "checked" : ""}> Bajo pedido</label>
+        <label><input type="checkbox" name="destacado" ${v.destacado ? "checked" : ""}> Destacado en inicio</label>
+        <label><input type="checkbox" name="activo" ${v.activo ? "checked" : ""}> Activo</label>
+      </div>
+      <p class="alerta" role="alert" hidden></p>
+      <div class="fila-botones"><button type="submit" class="btn btn-fuego">${p ? "Guardar cambios" : "Crear producto"}</button><button type="button" class="btn btn-ghost" data-cerrar-modal>Cancelar</button></div>
+    </form>`);
+  const f = $("#form-producto", body);
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const datos = {
+      nombre: f.nombre.value.trim(), descripcion: f.descripcion.value.trim(),
+      idcategoria: Number(f.idcategoria.value), stock_diario: Number(f.stock_diario.value),
+      costo_produccion: Number(f.costo_produccion.value), precio_venta: Number(f.precio_venta.value),
+      bajo_pedido: f.bajo_pedido.checked, destacado: f.destacado.checked, activo: f.activo.checked
+    };
+    if (f.imagen_url.value.trim()) datos.imagen_url = f.imagen_url.value.trim();
+    // Validación rápida en la interfaz (la definitiva la hace el servidor)
+    const alerta = $(".alerta", f);
+    if (!datos.nombre) { mostrarAlerta(alerta, "El nombre es obligatorio."); f.nombre.focus(); return; }
+    if (!(datos.precio_venta > 0)) { mostrarAlerta(alerta, "El precio de venta debe ser mayor que 0."); f.precio_venta.focus(); return; }
+    if (datos.precio_venta < datos.costo_produccion) { mostrarAlerta(alerta, "El precio de venta es menor que el costo: revisa los montos."); f.precio_venta.focus(); return; }
+    conBloqueo(f, "Guardando…", async () => {
+      const { error } = p ? await api.actualizarProducto(p.idproducto, datos) : await api.crearProducto(datos);
+      if (error) { mostrarAlerta(alerta, error.message); return; }
+      cerrarModal();
+      aviso(p ? "Cambios guardados." : "Producto creado.");
+      destacadosCargados = false;
+      renderAdminTab();
+    });
+  });
+}
+
+async function adminPedidos(panel) {
+  const { data, error } = await api.listarPedidos();
+  if (error) { panel.innerHTML = bloqueError(error.message, renderAdminTab); return; }
+  panel.innerHTML = `
+    <div class="tabla-wrap"><table class="tabla">
+      <thead><tr><th>#</th><th>Fecha</th><th>Cliente</th><th>Operador</th><th>Estado</th><th class="num">Unid.</th><th class="num">Total</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+      <tbody>${data.map((p) => `<tr>
+        <td>${p.idpedido}</td><td>${esc(fecha(p.fecha_pedido))}</td><td>${esc(p.cliente.nombre)}</td><td>${esc(p.operador.nombre)}</td>
+        <td>${badgeEstado(p.estado)}</td><td class="num">${p.unidades}</td><td class="num">${moneda(p.total)}</td>
+        <td><button type="button" class="btn-mini" data-ver-pedido="${p.idpedido}">Ver</button></td></tr>`).join("")}</tbody>
+    </table></div>
+    <p class="ayuda">${data.length} pedidos en total.</p>`;
+}
+
+async function adminMonitoreo(panel) {
+  const { data: m } = await api.obtenerMonitoreo();
+  const herramientas = api.herramientasMock;
+  panel.innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><p>Modo de datos</p><strong class="kpi-texto">${esc(m.modo)}</strong></div>
+      <div class="kpi ${m.disponibilidad < 95 ? "kpi-alerta" : "kpi-ok"}"><p>Disponibilidad</p><strong>${m.disponibilidad} %</strong></div>
+      <div class="kpi"><p>Latencia promedio</p><strong>${m.latencia_promedio} ms</strong></div>
+      <div class="kpi"><p>Latencia p95</p><strong>${m.latencia_p95} ms</strong></div>
+      <div class="kpi"><p>Llamadas medidas</p><strong>${m.llamadas}</strong></div>
+    </div>
+    <div class="barra-herramientas">
+      <button type="button" class="btn btn-fuego" id="mon-probar">Probar servicios</button>
+      ${herramientas ? `<button type="button" class="btn btn-ghost" id="mon-falla">Simular falla en la próxima llamada</button>
+      <button type="button" class="btn btn-ghost" id="mon-reset">Restablecer datos de prueba</button>` : ""}
+    </div>
+    <div id="mon-pruebas"></div>
+    <div class="admin-grid">
+      <div class="ventana"><div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Últimas llamadas</span></div>
+        <div class="resumen-body"><table class="tabla tabla-compacta"><thead><tr><th>Hora</th><th>Función</th><th class="num">ms</th><th>Resultado</th></tr></thead>
+        <tbody>${m.ultimas.map((r) => `<tr><td>${new Date(r.fecha).toLocaleTimeString("es-PE")}</td><td><code>${esc(r.funcion)}</code></td><td class="num">${r.ms}</td><td>${r.ok ? '<span class="badge badge-entregado">OK</span>' : `<span class="badge badge-cancelado">${esc(r.codigo)}</span>`}</td></tr>`).join("")}</tbody></table></div></div>
+      <div class="ventana"><div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Incidentes</span></div>
+        <div class="resumen-body">${m.incidentes.length ? `<ul class="incidentes">${m.incidentes.map((r) => `<li><time>${new Date(r.fecha).toLocaleString("es-PE")}</time><code>${esc(r.funcion)}</code><span>${esc(r.mensaje)}</span></li>`).join("")}</ul>` : "<p class=\"ayuda\">Sin incidentes registrados.</p>"}</div></div>
+    </div>`;
+
+  $("#mon-probar").addEventListener("click", (e) => conBloqueo(e.currentTarget, "Probando…", async () => {
+    const pruebas = [
+      ["API REST · catálogo", () => api.listarProductos({})],
+      ["API REST · pedidos", () => api.listarPedidos()],
+      ["Autenticación · perfil", () => api.obtenerPerfilActual()],
+      ["RPC · indicadores", () => api.obtenerIndicadores()]
+    ];
+    const out = [];
+    for (const [nombre, fn] of pruebas) {
+      const t = performance.now();
+      const { error } = await fn();
+      out.push(`<li class="${error ? "mal" : "bien"}"><span>${esc(nombre)}</span><strong>${Math.round(performance.now() - t)} ms</strong><span>${error ? esc(error.message) : "Operativo"}</span></li>`);
+    }
+    // Restricción de acceso: una operación de admin con datos inválidos debe ser rechazada
+    const v = await api.crearProducto({ nombre: "" });
+    out.push(`<li class="${v.error ? "bien" : "mal"}"><span>Validación del servidor</span><strong>—</strong><span>${v.error ? "Rechaza datos inválidos" : "No validó"}</span></li>`);
+    await adminMonitoreo(panel);
+    $("#mon-pruebas").innerHTML = `<ul class="pruebas">${out.join("")}</ul>`;
+  }));
+  $("#mon-falla")?.addEventListener("click", () => { herramientas.forzarError("*", 1); aviso("La próxima llamada a la API fallará. Prueba cualquier acción."); });
+  $("#mon-reset")?.addEventListener("click", () => {
+    const body = abrirModal("Restablecer datos de prueba", `<p>Se borran los pedidos, productos y cuentas creados en esta sesión de prueba y se cargan otra vez los datos iniciales.</p>
+      <div class="fila-botones"><button type="button" class="btn btn-peligro" id="si-reset">Restablecer</button><button type="button" class="btn btn-ghost" data-cerrar-modal>Cancelar</button></div>`);
+    $("#si-reset", body).addEventListener("click", (e) => conBloqueo(e.currentTarget.parentElement, "Restableciendo…", async () => {
+      const { error } = await herramientas.restablecerDatos();
+      if (error) { aviso(error.message); return; }
+      cerrarModal(); destacadosCargados = false; estado.categorias = []; $$("#filtros .chip").forEach((c) => c.remove());
+      aviso("Datos de prueba restablecidos.");
+      renderAdminTab();
+    }));
+  });
+}
+
+/* ---------------------------------------------------------
+   Menú móvil y modal
+   --------------------------------------------------------- */
+function cerrarMenuMovil() {
+  $("#menu").classList.remove("abierto");
+  $(".nav-toggle").setAttribute("aria-expanded", "false");
+}
+$(".nav-toggle").addEventListener("click", () => {
+  const abierto = $("#menu").classList.toggle("abierto");
+  $(".nav-toggle").setAttribute("aria-expanded", String(abierto));
+  if (abierto) Anim.menu($("#menu"));
+});
+document.addEventListener("click", (e) => { if (e.target.closest("[data-cerrar-modal]")) cerrarModal(); });
+$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") cerrarModal(); }); // clic fuera
+
+/* ---------------------------------------------------------
+   Arranque
+   --------------------------------------------------------- */
+async function iniciar() {
+  $("#anio").textContent = new Date().getFullYear();
+  $("#modo-datos").textContent = USE_MOCK ? "Datos simulados (modo prueba)" : "Datos en Supabase";
+  cargarCarrito();
+  iniciarLogin({
+    alIngresar: async () => {
+      await refrescarPerfil();
+      aviso(`Hola, ${estado.perfil?.nombre || ""}.`);
+      const volver = sessionStorage.getItem("gabruso_volver");
+      sessionStorage.removeItem("gabruso_volver");
+      motivoIngreso("");
+      const destino = volver && puedever(rol(), volver.replace(/^#\/?/, "").split("?")[0]) ? volver : "#/" + vistaInicial(rol());
+      location.hash = destino;
+      if (location.hash === destino) navegar();
+    }
+  });
+  await refrescarPerfil();
+  window.addEventListener("hashchange", navegar);
+  await navegar();
+  Anim.iniciar();
+}
+iniciar();

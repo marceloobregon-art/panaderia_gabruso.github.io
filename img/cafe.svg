@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+<defs>
+  <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+    <stop offset="0" stop-color="#5A3218"/><stop offset=".55" stop-color="#21140D"/><stop offset="1" stop-color="#0E0A08"/>
+  </radialGradient>
+  <radialGradient id="sh" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#000" stop-opacity=".75"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="mesa" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2B1A11"/><stop offset="1" stop-color="#120C08"/>
+  </linearGradient>
+  <linearGradient id="loza" x1="0" x2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".6" stop-color="#EEE8DF"/><stop offset="1" stop-color="#BDB3A5"/></linearGradient>
+</defs>
+<rect width="400" height="400" fill="url(#bg)"/>
+<rect y="296" width="400" height="104" fill="url(#mesa)" opacity=".85"/>
+<path d="M0 296H400" stroke="#FFB347" stroke-opacity=".12"/>
+<ellipse cx="200" cy="300" rx="150" ry="18" fill="url(#sh)"/>
+<ellipse cx="200" cy="292" rx="130" ry="26" fill="#D9D2C7"/><ellipse cx="200" cy="286" rx="130" ry="26" fill="#F8F5F0"/><ellipse cx="200" cy="284" rx="70" ry="13" fill="#E6DFD3"/><path d="M268 196h18a34 34 0 0 1 0 68h-24" fill="none" stroke="#EDE7DD" stroke-width="16"/><path d="M130 176h140v70a50 50 0 0 1-50 50h-40a50 50 0 0 1-50-50z" fill="url(#loza)"/><ellipse cx="200" cy="176" rx="70" ry="18" fill="#E8E1D6"/><ellipse cx="200" cy="179" rx="62" ry="14" fill="#3A1D0E"/><ellipse cx="200" cy="179" rx="48" ry="9" fill="#8A5230" opacity=".7"/><rect x="144" y="190" width="14" height="80" rx="7" fill="#fff" opacity=".5"/><path d="M186 176q14-8 28 0" stroke="#D9A066" stroke-width="3" fill="none"/><path class="vapor" d="M178.0 150c-10-14 10-22 0-38s10-24 0-40" stroke="#FFE7C2" stroke-width="5" fill="none" stroke-linecap="round" opacity=".35"/><path class="vapor" d="M200.0 150c-10-14 10-22 0-38s10-24 0-40" stroke="#FFE7C2" stroke-width="5" fill="none" stroke-linecap="round" opacity=".35"/><path class="vapor" d="M222.0 150c-10-14 10-22 0-38s10-24 0-40" stroke="#FFE7C2" stroke-width="5" fill="none" stroke-linecap="round" opacity=".35"/>
+</svg>
