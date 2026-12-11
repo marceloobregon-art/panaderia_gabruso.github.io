@@ -7,14 +7,14 @@
                       (Supabase real). Antes completa las dos
                       constantes de abajo (ver README, sección 4).
    ========================================================== */
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 // Supabase → Project Settings → API (o el botón "Connect").
 // Usa la clave PÚBLICA (sb_publishable_... o "anon public").
 // Es seguro publicarla en GitHub: la protección la dan RLS y el JWT.
 // NUNCA pongas aquí la clave secret / service_role.
-export const SUPABASE_URL = "https://PEGA_AQUI_TU_PROYECTO.supabase.co";
-export const SUPABASE_KEY = "PEGA_AQUI_TU_CLAVE_PUBLICA";
+export const SUPABASE_URL = "https://amccomidtrwtcldyfgjt.supabase.co";
+export const SUPABASE_KEY = "sb_publishable_ictlAarhGKgXnbfH2Wq5Zg_qL-CeghR";
 
 // Opciones del modo simulado (no se usan con Supabase)
 export const MOCK = {
