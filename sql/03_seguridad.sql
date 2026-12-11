@@ -81,6 +81,15 @@ alter table public.perfiles       enable row level security;
 alter table public.pedidos        enable row level security;
 alter table public.pedido_detalle enable row level security;
 
+-- ---------- Acceso de la API a las tablas ----------
+-- Explícito, por si el proyecto se creó sin "Conceder acceso a la API a las
+-- nuevas tablas automáticamente". Lo que cada rol puede ver lo filtra RLS.
+grant usage on schema public to anon, authenticated;
+grant select on public.categorias, public.zonas_envio to anon, authenticated;
+grant insert, update, delete on public.categorias, public.zonas_envio to authenticated;
+grant select on public.perfiles, public.pedidos, public.pedido_detalle to authenticated;
+grant usage on all sequences in schema public to authenticated;
+
 -- ---------- categorias y zonas_envio: lectura pública, escritura admin ----------
 create policy categorias_leer     on public.categorias  for select using (true);
 create policy categorias_admin    on public.categorias  for all    using (public.es_admin()) with check (public.es_admin());
