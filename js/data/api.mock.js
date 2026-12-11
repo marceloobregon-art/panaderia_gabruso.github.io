@@ -38,21 +38,36 @@ async function bdInicial() {
   return {
     version: 1,
     categorias: structuredClone(seed.categorias),
-    productos: structuredClone(seed.productos),
+    productos: structuredClone(seed.productos).map((p) => ({ ...p, stock_base: p.stock_diario })),
     zonas_envio: structuredClone(seed.zonas_envio),
     perfiles: structuredClone(seed.perfiles),
     // Tabla interna del mock que imita auth.users
     credenciales: seed.perfiles.map((p) => ({ id: p.id, correo: p.correo, hash: claveHash })),
     pedidos,
-    pedido_detalle
+    pedido_detalle,
+    ultimaReposicion: hoyTexto()
   };
+}
+
+const hoyTexto = () => new Date().toDateString();
+
+/** Imita sql/07_stock_diario.sql: stock_base y reposición diaria (issue #14). */
+function migrarYReponer() {
+  let cambio = false;
+  bd.productos.forEach((p) => { if (p.stock_base == null) { p.stock_base = p.stock_diario; cambio = true; } });
+  if (bd.ultimaReposicion !== hoyTexto()) {   // equivale a la tarea pg_cron de las 4:00
+    bd.productos.forEach((p) => { if (p.activo) p.stock_diario = p.stock_base; });
+    bd.ultimaReposicion = hoyTexto();
+    cambio = true;
+  }
+  if (cambio) guardarBD();
 }
 
 async function cargarBD() {
   if (bd) return bd;
   try {
     const guardada = JSON.parse(localStorage.getItem(MOCK.claveBD) || "null");
-    if (guardada && guardada.version === 1) { bd = guardada; return bd; }
+    if (guardada && guardada.version === 1) { bd = guardada; migrarYReponer(); return bd; }
   } catch (e) { /* datos dañados: se regeneran */ }
   bd = await bdInicial();
   guardarBD();
@@ -159,6 +174,35 @@ export function cerrarSesion() {
   });
 }
 
+/* ---------- Recuperar contraseña (issue #16) ----------
+   En modo simulado no se envían correos: se confirma el envío y,
+   con sesión iniciada, se puede cambiar la contraseña. */
+export function recuperarClave(correo) {
+  return ejecutar("recuperarClave", async () => {
+    // TODO(SUPABASE): db.auth.resetPasswordForEmail(correo, { redirectTo })
+    correo = String(correo || "").trim().toLowerCase();
+    if (!CORREO_RE.test(correo)) return error("Escribe un correo válido.", "validation_failed");
+    return ok({ enviado: true, simulado: true });
+  });
+}
+
+export function cambiarClave(nueva) {
+  return ejecutar("cambiarClave", async () => {
+    // TODO(SUPABASE): db.auth.updateUser({ password: nueva })
+    const id = idSesion();
+    if (!id) return error("Inicia sesión para cambiar tu contraseña.", "401");
+    if (String(nueva || "").length < 6) return error("La contraseña debe tener al menos 6 caracteres.", "weak_password");
+    const cred = bd.credenciales.find((c) => c.id === id);
+    if (!cred) return error("No se encontró tu cuenta.", "PGRST116");
+    cred.hash = await hash(nueva);
+    guardarBD();
+    return ok(true);
+  });
+}
+
+/** En modo simulado no hay enlaces de correo: nunca se dispara. */
+export function alRecuperarClave() {}
+
 export function obtenerPerfilActual() {
   return ejecutar("obtenerPerfilActual", async () => {
     // TODO(SUPABASE): const { data: { user } } = await db.auth.getUser();
@@ -229,12 +273,13 @@ function validarProducto(p, parcial = false) {
   if (req("precio_venta") && !(Number(p.precio_venta) > 0)) return "El precio de venta debe ser mayor que 0.";
   if (req("costo_produccion") && !(Number(p.costo_produccion) >= 0)) return "El costo de producción no puede ser negativo.";
   if (req("stock_diario") && !(Number.isInteger(Number(p.stock_diario)) && Number(p.stock_diario) >= 0)) return "El stock diario debe ser un número entero mayor o igual a 0.";
+  if ("stock_base" in p && !(Number.isInteger(Number(p.stock_base)) && Number(p.stock_base) >= 0)) return "El stock base debe ser un número entero mayor o igual a 0.";
   return "";
 }
 
 function normalizarProducto(p) {
   const out = { ...p };
-  ["idcategoria", "stock_diario"].forEach((k) => { if (k in out) out[k] = Number(out[k]); });
+  ["idcategoria", "stock_diario", "stock_base"].forEach((k) => { if (k in out) out[k] = Number(out[k]); });
   ["precio_venta", "costo_produccion"].forEach((k) => { if (k in out) out[k] = redondear(Number(out[k])); });
   ["bajo_pedido", "destacado", "activo"].forEach((k) => { if (k in out) out[k] = Boolean(out[k]); });
   if ("nombre" in out) out.nombre = String(out.nombre).trim();
@@ -253,6 +298,7 @@ export function crearProducto(producto) {
       imagen_url: "img/pan-frances.svg", respaldo: "img/pan-frances.svg",
       ...producto, idproducto
     });
+    if (producto.stock_base == null) nuevo.stock_base = nuevo.stock_diario;
     bd.productos.push(nuevo);
     guardarBD();
     return ok(conCategoria(nuevo));
@@ -288,6 +334,50 @@ export function eliminarProducto(idproducto) {
     guardarBD();
     return ok(true);
   });
+}
+
+/** Repone el stock de hoy con el stock base (solo admin). Issue #14. */
+export function reiniciarStock() {
+  return ejecutar("reiniciarStock", async () => {
+    // TODO(SUPABASE): db.rpc("reiniciar_stock")
+    if (!esAdmin()) return sinPermiso();
+    let n = 0;
+    bd.productos.forEach((p) => { if (p.activo) { p.stock_diario = p.stock_base ?? p.stock_diario; n++; } });
+    bd.ultimaReposicion = hoyTexto();
+    guardarBD();
+    return ok(n);
+  });
+}
+
+/** Guarda la foto como data URL en localStorage (en Supabase va a Storage). Issue #17. */
+export function subirImagenProducto(blob) {
+  return ejecutar("subirImagenProducto", async () => {
+    // TODO(SUPABASE): db.storage.from("productos").upload(ruta, blob)
+    if (!esAdmin()) return error("Solo el administrador puede subir fotos.", "42501");
+    if (!blob) return error("Elige una imagen.", "validation_failed");
+    if (blob.size > 2 * 1024 * 1024) return error("La foto es demasiado pesada (máximo 2 MB).", "413");
+    const url = await new Promise((resolve, reject) => {
+      const lector = new FileReader();
+      lector.onload = () => resolve(lector.result);
+      lector.onerror = () => reject(lector.error);
+      lector.readAsDataURL(blob);
+    });
+    return ok({ url });
+  });
+}
+
+/**
+ * Tiempo real simulado (issue #18): avisa cuando OTRA pestaña del mismo navegador
+ * cambia los datos. En Supabase lo hace Realtime para todos los dispositivos.
+ */
+export function suscribirPedidos(alCambiar) {
+  const alGuardar = (e) => {
+    if (e.key !== MOCK.claveBD) return;
+    bd = null;                         // vuelve a leer los datos guardados por la otra pestaña
+    alCambiar({ tipo: "UPDATE", idpedido: null });
+  };
+  window.addEventListener("storage", alGuardar);
+  return () => window.removeEventListener("storage", alGuardar);
 }
 
 /* ---------------------------------------------------------

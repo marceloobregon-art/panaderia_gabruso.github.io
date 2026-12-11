@@ -21,8 +21,22 @@ import { SUPABASE_URL, SUPABASE_KEY } from "../config.js";
 const configurado = /^https:\/\/.+\.supabase\.co\/?$/.test(SUPABASE_URL || "") && !!SUPABASE_KEY && !/PEGA_AQUI/.test(SUPABASE_URL + SUPABASE_KEY);
 
 export const db = configurado
-  ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } })
+  ? createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
   : null;
+
+/* ---------- Recuperación de contraseña (issue #16) ----------
+   El enlace del correo vuelve a la página con un token. supabase-js lo
+   detecta y emite el evento PASSWORD_RECOVERY. Se escucha desde aquí
+   (apenas se crea el cliente) para no perder el evento. */
+let recuperandoClave = /type=recovery/.test(globalThis.location?.hash || "");
+const oyentesRecuperacion = [];
+db?.auth.onAuthStateChange((evento) => {
+  if (evento === "PASSWORD_RECOVERY") {
+    recuperandoClave = true;
+    // setTimeout: no llamar a Supabase dentro del propio aviso de Auth
+    setTimeout(() => oyentesRecuperacion.forEach((fn) => fn()), 0);
+  }
+});
 
 /* ---------------------------------------------------------
    Utilidades
@@ -152,6 +166,39 @@ export function cerrarSesion() {
   });
 }
 
+export function recuperarClave(correo) {
+  return ejecutar(async () => {
+    correo = String(correo || "").trim().toLowerCase();
+    if (!CORREO_RE.test(correo)) return fallo("Escribe un correo válido.", "validation_failed");
+    const volverA = location.origin + location.pathname;   // la propia página (debe estar en Auth → URL Configuration)
+    const { error } = await db.auth.resetPasswordForEmail(correo, { redirectTo: volverA });
+    if (error) return { data: null, error: traducir(error) };
+    return ok({ enviado: true });
+  });
+}
+
+export function cambiarClave(nueva) {
+  return ejecutar(async () => {
+    if (String(nueva || "").length < 6) return fallo("La contraseña debe tener al menos 6 caracteres.", "weak_password");
+    const { error } = await db.auth.updateUser({ password: nueva });
+    if (error) {
+      if (error.code === "same_password") return fallo("La nueva contraseña debe ser distinta de la anterior.", "same_password");
+      if (error.name === "AuthSessionMissingError" || /session missing/i.test(error.message || "")) {
+        return fallo("El enlace expiró o ya se usó. Pide uno nuevo desde \"¿Olvidaste tu contraseña?\".", "401");
+      }
+      return { data: null, error: traducir(error) };
+    }
+    recuperandoClave = false;
+    return ok(true);
+  });
+}
+
+/** Llama a `fn` cuando el usuario vuelve del enlace de recuperación (aunque ya haya ocurrido). */
+export function alRecuperarClave(fn) {
+  oyentesRecuperacion.push(fn);
+  if (recuperandoClave) setTimeout(fn, 0);
+}
+
 export function obtenerPerfilActual() {
   return ejecutar(async () => {
     const { data: { session } } = await db.auth.getSession();
@@ -171,13 +218,14 @@ export function obtenerPerfilActual() {
    --------------------------------------------------------- */
 // costo_produccion NO está aquí: la base de datos no se lo entrega a clientes
 // (privilegios por columna). El admin lo obtiene con costos_productos().
-const COLS_PRODUCTO = "idproducto, idcategoria, nombre, descripcion, precio_venta, stock_diario, imagen_url, respaldo, bajo_pedido, destacado, activo, categorias(nombre)";
+const COLS_PRODUCTO = "idproducto, idcategoria, nombre, descripcion, precio_venta, stock_diario, stock_base, imagen_url, respaldo, bajo_pedido, destacado, activo, categorias(nombre)";
 
 function normalizar(p) {
   return {
     ...p,
     precio_venta: Number(p.precio_venta),
     stock_diario: Number(p.stock_diario),
+    stock_base: Number(p.stock_base ?? p.stock_diario),
     categorias: p.categorias || { nombre: "" }
   };
 }
@@ -243,15 +291,16 @@ function validarProducto(p, parcial = false) {
   if (req("precio_venta") && !(Number(p.precio_venta) > 0)) return "El precio de venta debe ser mayor que 0.";
   if (req("costo_produccion") && !(Number(p.costo_produccion) >= 0)) return "El costo de producción no puede ser negativo.";
   if (req("stock_diario") && !(Number.isInteger(Number(p.stock_diario)) && Number(p.stock_diario) >= 0)) return "El stock diario debe ser un número entero mayor o igual a 0.";
+  if ("stock_base" in p && !(Number.isInteger(Number(p.stock_base)) && Number(p.stock_base) >= 0)) return "El stock base debe ser un número entero mayor o igual a 0.";
   return "";
 }
 
-const CAMPOS_EDITABLES = ["idcategoria", "nombre", "descripcion", "costo_produccion", "precio_venta", "stock_diario", "imagen_url", "respaldo", "bajo_pedido", "destacado", "activo"];
+const CAMPOS_EDITABLES = ["idcategoria", "nombre", "descripcion", "costo_produccion", "precio_venta", "stock_diario", "stock_base", "imagen_url", "respaldo", "bajo_pedido", "destacado", "activo"];
 
 function limpiarProducto(p) {
   const out = {};
   for (const k of CAMPOS_EDITABLES) if (k in p && p[k] !== undefined) out[k] = p[k];
-  ["idcategoria", "stock_diario"].forEach((k) => { if (k in out) out[k] = Number(out[k]); });
+  ["idcategoria", "stock_diario", "stock_base"].forEach((k) => { if (k in out) out[k] = Number(out[k]); });
   ["precio_venta", "costo_produccion"].forEach((k) => { if (k in out) out[k] = redondear(out[k]); });
   ["bajo_pedido", "destacado", "activo"].forEach((k) => { if (k in out) out[k] = Boolean(out[k]); });
   if ("nombre" in out) out.nombre = String(out.nombre).trim();
@@ -266,6 +315,7 @@ export function crearProducto(producto) {
     if (msg) return fallo(msg, "23514");
     const fila = limpiarProducto(producto);
     if (fila.imagen_url && !fila.respaldo) fila.respaldo = "img/pan-frances.svg";
+    if (!("stock_base" in fila)) fila.stock_base = fila.stock_diario ?? 0;
     const { data, error } = await db.from("productos").insert(fila).select(COLS_PRODUCTO).single();
     if (error) return { data: null, error: traducir(error, ERR_PRODUCTO) };
     return ok({ ...normalizar(data), costo_produccion: fila.costo_produccion ?? 0 });
@@ -293,6 +343,50 @@ export function eliminarProducto(idproducto) {
     if (!data.length) return fallo("El producto no existe o no tienes permiso para eliminarlo.", "42501");
     return ok(true);
   });
+}
+
+/** Repone el stock de hoy con el stock base (solo admin; también lo hace pg_cron a las 4:00). Issue #14. */
+export const reiniciarStock = () => rpc("reiniciar_stock");
+
+/**
+ * Sube una foto ya convertida (js/imagen.js) al bucket "productos" de Supabase Storage
+ * y devuelve su URL pública. Solo el admin puede subir (políticas de sql/08_fotos_storage.sql). Issue #17.
+ */
+export function subirImagenProducto(blob, extension = "webp") {
+  return ejecutar(async () => {
+    if (!blob) return fallo("Elige una imagen.", "validation_failed");
+    const ruta = `p-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
+    const { error } = await db.storage.from("productos").upload(ruta, blob, {
+      contentType: blob.type, cacheControl: "31536000", upsert: false
+    });
+    if (error) {
+      const prohibido = /row-level security|unauthorized|403/i.test(error.message || "") || String(error.statusCode) === "403";
+      const muyGrande = /exceeded|too large|413/i.test(error.message || "");
+      if (prohibido) return fallo("Solo el administrador puede subir fotos.", "42501");
+      if (muyGrande) return fallo("La foto es demasiado pesada (máximo 2 MB).", "413");
+      if (/bucket not found/i.test(error.message || "")) return fallo("Falta crear el bucket de fotos: ejecuta sql/08_fotos_storage.sql en Supabase.", "CONFIG");
+      return { data: null, error: traducir(error) };
+    }
+    const { data } = db.storage.from("productos").getPublicUrl(ruta);
+    return ok({ url: data.publicUrl });
+  });
+}
+
+/* ---------------------------------------------------------
+   TIEMPO REAL (issue #18): avisa cuando se crea o cambia un pedido.
+   RLS decide qué cambios recibe cada usuario. Devuelve una función
+   para dejar de escuchar.
+   --------------------------------------------------------- */
+let contadorCanales = 0;
+export function suscribirPedidos(alCambiar) {
+  if (!db) return () => {};
+  const canal = db
+    .channel(`pedidos-${++contadorCanales}`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "pedidos" }, (cambio) => {
+      alCambiar({ tipo: cambio.eventType, idpedido: cambio.new?.idpedido ?? cambio.old?.idpedido ?? null });
+    })
+    .subscribe();
+  return () => { db.removeChannel(canal); };
 }
 
 /* ---------------------------------------------------------
