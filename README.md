@@ -74,7 +74,8 @@ sql/
 ├── 03_seguridad.sql      es_admin(), mi_idoperador(), trigger de perfiles, RLS y privilegios por columna
 ├── 04_rpc.sql            confirmar_pedido, cotizar_envio, pagar_pedido, cambiar_estado_pedido,
 │                         listar_pedidos, detalle_pedido, costos_productos, obtener_indicadores
-└── 05_rol_operador.sql   Roles de los usuarios de prueba y pedidos demo
+├── 05_rol_operador.sql   Roles de los usuarios de prueba y pedidos demo
+└── 06_busqueda_sin_tildes.sql  Búsqueda del catálogo sin distinguir tildes (bug #15)
 docs/                     Material de mantenimiento (S12-S13): backlog, Git Flow, SDLC
 ```
 
@@ -151,8 +152,9 @@ En **SQL Editor → New query**, pega y ejecuta (**Run**) cada archivo de `sql/`
 4. `04_rpc.sql` → funciones de pedidos e indicadores
 5. Crea los usuarios de prueba en **Authentication → Users → Add user → Create new user** (marca *Auto Confirm User*), contraseña `gabruso123`: `cliente@gabruso.pe`, `operador@gabruso.pe`, `operador2@gabruso.pe`, `admin@gabruso.pe`.
 6. `05_rol_operador.sql` → les asigna su rol y crea pedidos demo. Al final debe mostrar los 4 usuarios con su rol.
+7. `06_busqueda_sin_tildes.sql` → búsqueda sin tildes. Al final debe mostrar "Pan francés".
 
-> Volver a ejecutar `01_esquema.sql` **borra todo** (incluidos pedidos). Después hay que correr 02, 03, 04 y 05 de nuevo.
+> Volver a ejecutar `01_esquema.sql` **borra todo** (incluidos pedidos). Después hay que correr 02, 03, 04, 05 y 06 de nuevo.
 
 ### 4.3 Configurar el registro de usuarios
 **Authentication → Sign In / Providers → Email**: para el proyecto de clase conviene **desactivar "Confirm email"**, así quien se registra entra de inmediato. Si lo dejas activo, la app muestra "Te enviamos un correo para confirmarla" y el usuario debe confirmar antes de ingresar.
