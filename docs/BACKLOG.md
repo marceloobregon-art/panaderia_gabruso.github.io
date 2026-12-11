@@ -1,5 +1,7 @@
 # Backlog inicial · Gabruso Panadería (S12-S13)
 
+> **Estado (S13):** todo lo planificado está implementado. Los issues abiertos que quedan son pruebas y tareas del equipo (ver `docs/PRUEBAS.md`).
+
 Cada fila se convierte en un **issue** de GitHub y una tarjeta en el tablero `Gabruso · Backlog` (ver [`MANTENIMIENTO.md`](MANTENIMIENTO.md)).
 Responsables y puntos son una **propuesta**: ajústenlos en la reunión de planificación.
 

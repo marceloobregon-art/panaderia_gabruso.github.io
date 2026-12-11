@@ -3,6 +3,10 @@
 Proyecto de Desarrollo de Aplicaciones Web, FII UNMSM.
 HTML5 semántico, CSS3 (Grid/Flexbox, responsive) y JavaScript ES6 con módulos. Sin frameworks ni backend propio. Animaciones con GSAP 3 + ScrollTrigger (CDN).
 
+**Versión 1.2** (ver [`CHANGELOG.md`](CHANGELOG.md)). Página publicada: https://marceloobregon-art.github.io/panaderia_gabruso.github.io/
+
+**Funciones:** catálogo con búsqueda sin tildes · carrito · pedidos con descuento por volumen, cotización de envío y pago simulado · panel del operador **en tiempo real** · intranet con indicadores, CRUD de productos, **fotos en Supabase Storage (WebP)**, **reposición diaria del stock** y monitoreo · registro, ingreso y **recuperación de contraseña**.
+
 **Estado actual:** la app funciona en dos modos con la misma interfaz: **mock** (datos simulados en el navegador, para desarrollar sin internet) y **Supabase** (base de datos real PostgreSQL con Auth/JWT, RLS y funciones RPC). Se cambia con `USE_MOCK` en `js/config.js`. Los scripts de la base de datos están en `sql/`.
 
 ---
@@ -55,6 +59,7 @@ panaderia-gabruso/
 ├── index.html            Una sola página; vistas por ruta: #/inicio, #/catalogo, #/ingresar,
 │                         #/carrito, #/mis-pedidos, #/panel, #/admin
 ├── css/styles.css        Diseño crema/blanco, responsive
+├── css/s13.css           Estilos de las mejoras de S13 y colores con contraste AA
 ├── img/                  Ilustraciones de respaldo (si una foto remota no carga)
 └── js/
     ├── config.js         USE_MOCK, opciones del mock y reglas de descuento
@@ -63,6 +68,7 @@ panaderia-gabruso/
     ├── permisos.js       puedever(rol, vista), menú por rol
     ├── ui.js             Utilidades: bloqueo de botones, alertas, avisos, modal, escape HTML
     ├── animaciones.js    GSAP (un contexto por vista, se limpia al cambiar de vista)
+    ├── imagen.js         Reduce fotos a 800 px y las convierte a WebP antes de subirlas
     └── data/
         ├── api.js        ÚNICO punto de acceso a datos (la UI solo importa de aquí)
         ├── api.mock.js   Implementación simulada (latencia, errores, RLS simulada, localStorage)
@@ -75,8 +81,12 @@ sql/
 ├── 04_rpc.sql            confirmar_pedido, cotizar_envio, pagar_pedido, cambiar_estado_pedido,
 │                         listar_pedidos, detalle_pedido, costos_productos, obtener_indicadores
 ├── 05_rol_operador.sql   Roles de los usuarios de prueba y pedidos demo
-└── 06_busqueda_sin_tildes.sql  Búsqueda del catálogo sin distinguir tildes (bug #15)
-docs/                     Material de mantenimiento (S12-S13): backlog, Git Flow, SDLC
+├── 06_busqueda_sin_tildes.sql  Búsqueda del catálogo sin distinguir tildes (bug #15)
+├── 07_stock_diario.sql   stock_base, reposición con pg_cron a las 4:00 y reiniciar_stock() (#14)
+├── 08_fotos_storage.sql  Bucket "productos" en Storage; solo el admin sube fotos (#17)
+└── 09_tiempo_real.sql    Realtime en la tabla pedidos (#18)
+docs/                     Mantenimiento (S12-S13): backlog, Git Flow, SDLC y plan de pruebas
+CHANGELOG.md              Historial de versiones
 ```
 
 Reglas de la arquitectura:
@@ -153,11 +163,16 @@ En **SQL Editor → New query**, pega y ejecuta (**Run**) cada archivo de `sql/`
 5. Crea los usuarios de prueba en **Authentication → Users → Add user → Create new user** (marca *Auto Confirm User*), contraseña `gabruso123`: `cliente@gabruso.pe`, `operador@gabruso.pe`, `operador2@gabruso.pe`, `admin@gabruso.pe`.
 6. `05_rol_operador.sql` → les asigna su rol y crea pedidos demo. Al final debe mostrar los 4 usuarios con su rol.
 7. `06_busqueda_sin_tildes.sql` → búsqueda sin tildes. Al final debe mostrar "Pan francés".
+8. `07_stock_diario.sql` → stock base y reposición diaria. Al final debe mostrar la tarea `gabruso-reponer-stock`.
+9. `08_fotos_storage.sql` → bucket de fotos. Al final debe mostrar `productos` con `public = true`.
+10. `09_tiempo_real.sql` → tiempo real. Al final debe mostrar la tabla `pedidos`.
 
-> Volver a ejecutar `01_esquema.sql` **borra todo** (incluidos pedidos). Después hay que correr 02, 03, 04, 05 y 06 de nuevo.
+> Volver a ejecutar `01_esquema.sql` **borra todo** (incluidos pedidos). Después hay que correr del 02 al 09 de nuevo.
 
 ### 4.3 Configurar el registro de usuarios
 **Authentication → Sign In / Providers → Email**: para el proyecto de clase conviene **desactivar "Confirm email"**, así quien se registra entra de inmediato. Si lo dejas activo, la app muestra "Te enviamos un correo para confirmarla" y el usuario debe confirmar antes de ingresar.
+
+**Recuperar contraseña:** en **Authentication → URL Configuration** pon como *Site URL* la dirección de la página publicada (`https://marceloobregon-art.github.io/panaderia_gabruso.github.io/`) y agrégala también en *Redirect URLs*. Así el enlace del correo vuelve a la tienda. El correo incluido en el plan gratuito tiene límites de envío (ver `docs/PRUEBAS.md` §4).
 
 ### 4.4 Conectar la página
 1. En Supabase: botón **Connect** (arriba) o **Project Settings → API Keys**. Copia la **Project URL** y la **clave pública** (`sb_publishable_...` o *anon public*).
@@ -178,12 +193,15 @@ En **SQL Editor → New query**, pega y ejecuta (**Run**) cada archivo de `sql/`
 - Fotos con `auto=format` de Unsplash: el CDN entrega **WebP/AVIF** según el navegador; `loading="lazy"` en el catálogo; ilustraciones SVG locales como respaldo.
 - Índices en llaves foráneas y en `fecha_pedido`; `listar_pedidos()` trae pedidos, cliente, operador y unidades en **una sola petición**.
 - En modo Supabase no se descarga el mock (y viceversa): `api.js` importa solo la implementación que se usa.
+- Las fotos que sube el admin se reducen a 800 px y se convierten a **WebP** en el navegador antes de subirlas (máximo 2 MB en Storage, caché de un año).
+- Tiempo real con Supabase Realtime en vez de recargar la lista cada pocos segundos.
 
 ### 4.7 Diferencias con el mock
 - `actualizarEstadoPedido` usa la función `cambiar_estado_pedido` (valida transiciones y devuelve stock al cancelar), en vez de un `update` directo.
 - `listarPedidos` y `obtenerDetallePedido` usan las funciones `listar_pedidos` y `detalle_pedido`, porque RLS no deja que un cliente lea el perfil del operador (y viceversa) con un `select` con relaciones.
 - Los indicadores de ventas y margen usan los últimos 7 días en hora de Lima.
 - "Simular falla" y "Restablecer datos de prueba" solo existen en modo mock.
+- En modo mock no se envían correos de recuperación, las fotos se guardan en el navegador y el "tiempo real" funciona entre pestañas del mismo navegador.
 
 ## 5. Publicar en GitHub Pages
 
