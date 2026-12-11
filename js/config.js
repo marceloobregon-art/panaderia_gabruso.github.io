@@ -3,10 +3,18 @@
    ----------------------------------------------------------
    USE_MOCK = true  → la app usa js/data/api.mock.js (datos simulados
                       guardados en localStorage).
-   USE_MOCK = false → la app usará js/data/api.supabase.js
-                      (lo crea quien conecte Supabase; ver README).
+   USE_MOCK = false → la app usa js/data/api.supabase.js
+                      (Supabase real). Antes completa las dos
+                      constantes de abajo (ver README, sección 4).
    ========================================================== */
 export const USE_MOCK = true;
+
+// Supabase → Project Settings → API (o el botón "Connect").
+// Usa la clave PÚBLICA (sb_publishable_... o "anon public").
+// Es seguro publicarla en GitHub: la protección la dan RLS y el JWT.
+// NUNCA pongas aquí la clave secret / service_role.
+export const SUPABASE_URL = "https://PEGA_AQUI_TU_PROYECTO.supabase.co";
+export const SUPABASE_KEY = "PEGA_AQUI_TU_CLAVE_PUBLICA";
 
 // Opciones del modo simulado (no se usan con Supabase)
 export const MOCK = {

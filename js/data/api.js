@@ -2,20 +2,17 @@
    api.js — ÚNICO punto de acceso a datos
    ----------------------------------------------------------
    La interfaz (main.js, login.js) solo importa desde aquí.
-   Hoy re-exporta la implementación simulada (api.mock.js).
-
-   Para conectar Supabase (ver README):
-     1. Crear js/data/api.supabase.js con EXACTAMENTE las mismas
-        funciones y firmas, devolviendo { data, error }.
-     2. Descomentar el import de abajo y poner USE_MOCK = false
-        en js/config.js.
-   La interfaz no se toca.
+   Elige la implementación según USE_MOCK (js/config.js):
+     true  → api.mock.js     (datos simulados en localStorage)
+     false → api.supabase.js (Supabase real: Auth + PostgREST + RPC + RLS)
+   Ambas tienen EXACTAMENTE las mismas funciones y firmas y
+   devuelven { data, error }. La interfaz no se toca.
+   Se importa de forma dinámica: en modo mock no se descarga
+   supabase-js, y en modo Supabase no se carga el mock.
    ========================================================== */
 import { USE_MOCK } from "../config.js";
-import * as mock from "./api.mock.js";
-// TODO(SUPABASE): import * as supabase from "./api.supabase.js";
 
-const impl = USE_MOCK ? mock : mock; // TODO(SUPABASE): USE_MOCK ? mock : supabase
+const impl = USE_MOCK ? await import("./api.mock.js") : await import("./api.supabase.js");
 
 /* ---------------------------------------------------------
    Monitoreo (vale para mock y para Supabase): mide la latencia
@@ -108,5 +105,5 @@ export async function obtenerMonitoreo() {
 
 /* ---------- Herramientas de prueba (solo existen en modo simulado) ---------- */
 export const herramientasMock = USE_MOCK
-  ? { forzarError: mock.forzarError, restablecerDatos: medir("restablecerDatos", mock.restablecerDatos) }
+  ? { forzarError: impl.forzarError, restablecerDatos: medir("restablecerDatos", impl.restablecerDatos) }
   : null;
