@@ -1,0 +1,98 @@
+# ==========================================================
+# Integración continua · Gabruso Panadería
+# Se ejecuta en cada push y pull request a main y develop.
+#   1. Frontend: sintaxis + pruebas unitarias e integración con cobertura
+#   2. Base de datos: migraciones 01–09 en PostgreSQL 16 + pruebas RLS/RPC
+#   3. Auditoría: Lighthouse CI sobre el sitio (rendimiento, accesibilidad…)
+# GitHub Pages publica main automáticamente cuando todo está en verde.
+# ==========================================================
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend · pruebas y cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar sintaxis de js/
+        run: npm run verificar
+      - name: Pruebas unitarias e integración (con cobertura mínima de 80 %)
+        run: |
+          set -o pipefail
+          npm run test:cobertura 2>&1 | tee resultado.txt
+      - name: Resumen de cobertura
+        if: always()
+        run: |
+          {
+            echo "## Pruebas del frontend"
+            grep -E "^# (tests|pass|fail)" resultado.txt | sed 's/^# /- /'
+            echo
+            echo '```'
+            sed -n '/start of coverage report/,/end of coverage report/p' resultado.txt | sed 's/^# //'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  base-de-datos:
+    name: Base de datos · migraciones y RLS
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migraciones 01–09 y pruebas de base de datos
+        run: |
+          set -o pipefail
+          bash tests/sql/correr.sh 2>&1 | tee resultado.txt
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "## Pruebas de base de datos"
+            grep -E "^(→|✔|==)" resultado.txt | sed 's/^/- /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  auditoria:
+    name: Auditoría Lighthouse
+    runs-on: ubuntu-latest
+    needs: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Lighthouse CI
+        run: npx --yes @lhci/cli@0.14.x autorun
+        env:
+          LHCI_BUILD_CONTEXT__CURRENT_BRANCH: ${{ github.head_ref || github.ref_name }}

@@ -1,0 +1,14 @@
+{
+  "name": "gabruso-panaderia",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Tienda online Gabruso Panadería · Grupo 6 · Desarrollo de Aplicaciones Web (UNMSM)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:cobertura": "node --test --experimental-test-coverage --test-coverage-include=js/data/api.mock.js --test-coverage-include=js/permisos.js --test-coverage-include=js/imagen.js --test-coverage-lines=80 \"tests/**/*.test.js\"",
+    "test:sql": "bash tests/sql/correr.sh",
+    "verificar": "for f in js/*.js js/data/*.js; do node --check \"$f\" || exit 1; done"
+  },
+  "engines": { "node": ">=22" }
+}
