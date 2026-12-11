@@ -203,8 +203,13 @@ export function listarProductos(filtros = {}) {
     if (idcategoria) q = q.eq("idcategoria", Number(idcategoria));
     if (soloDisponibles) q = q.gt("stock_diario", 0);
     if (soloDestacados) q = q.eq("destacado", true);
-    const t = String(texto || "").replace(/[%_,().*\\"]/g, " ").replace(/\s+/g, " ").trim();
-    if (t) q = q.or(`nombre.ilike.%${t}%,descripcion.ilike.%${t}%`);
+    // Búsqueda sin tildes (bug #15): se compara contra la columna `busqueda`
+    // (nombre + descripción en minúsculas y sin tildes, sql/06_busqueda_sin_tildes.sql).
+    const t = String(texto || "")
+      .normalize("NFD").replace(/[̀-ͯ]/g, "")   // quita tildes: "francés" → "frances"
+      .toLowerCase()
+      .replace(/[%_,().*\\"]/g, " ").replace(/\s+/g, " ").trim();
+    if (t) q = q.like("busqueda", `%${t}%`);
 
     const { data, error } = await q;
     if (error) return { data: null, error: traducir(error) };
