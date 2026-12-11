@@ -1,0 +1,27 @@
+/* ==========================================================
+   s13.css · estilos de las mejoras de S13 (se carga después de styles.css)
+   ========================================================== */
+
+/* Accesibilidad (#19): colores con contraste AA (4.5:1) */
+:root {
+  --corteza: #A35A22;   /* antes #B8662A: 4.2:1 sobre blanco → ahora 5.2:1 */
+  --ok: #2A7046;        /* antes #2F7D4F: 4.4:1 sobre verde claro → ahora 5.3:1 */
+}
+input:focus, textarea:focus { box-shadow: 0 0 0 4px rgba(163, 90, 34, .16); }
+
+/* Recuperar contraseña (#16) */
+.pestanas[hidden] { display: none; }
+.link-olvide { margin: .9rem 0 0; text-align: center; }
+.h-form { margin: 0 0 .4rem; font: 600 1.35rem var(--display); }
+
+/* Tiempo real (#18) */
+.en-vivo { display: inline-flex; align-items: center; gap: .4rem; margin-left: .4rem; padding: .15rem .6rem; border-radius: 999px; background: #E6F4EA; color: var(--ok); font: 500 .74rem var(--mono); vertical-align: middle; white-space: nowrap; }
+.en-vivo[hidden] { display: none; }
+.en-vivo::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--ok); animation: latido 1.6s ease-in-out infinite; }
+@keyframes latido { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .en-vivo::before { animation: none; } }
+
+/* Fotos de productos (#17) y stock base (#14) */
+.foto-campo { display: flex; gap: 1rem; align-items: center; }
+.foto-previa { width: 72px; height: 72px; flex: none; object-fit: cover; border-radius: 12px; border: 1px solid var(--linea); background: var(--bg-2); }
+.stock-base { color: var(--suave); font-size: .82em; }

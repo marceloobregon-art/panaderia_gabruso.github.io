@@ -11,7 +11,8 @@
 import * as api from "./data/api.js";
 import { USE_MOCK, REGLAS } from "./config.js";
 import { puedever, vistaInicial, MENU, NOMBRE_ROL } from "./permisos.js";
-import { iniciarLogin, motivoIngreso } from "./login.js";
+import { iniciarLogin, motivoIngreso, pedirClaveNueva } from "./login.js";
+import { prepararFoto } from "./imagen.js";
 import { $, $$, esc, img, moneda, fecha, conBloqueo, mostrarAlerta, aviso, abrirModal, cerrarModal, ESTADOS, badgeEstado } from "./ui.js";
 
 const Anim = window.Anim;
@@ -126,6 +127,8 @@ function pintarCuenta() {
    Router por hash: #/vista?param=valor
    --------------------------------------------------------- */
 function leerRuta() {
+  // El enlace de "recuperar contraseña" vuelve con #access_token=…&type=recovery: no es una vista.
+  if (/(^|[#&])(access_token|error_description|type=recovery)/.test(location.hash)) return { vista: "inicio", params: new URLSearchParams() };
   const [ruta, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
   return { vista: ruta || "inicio", params: new URLSearchParams(query) };
 }
@@ -171,7 +174,33 @@ async function navegar() {
     if (h && destino !== "inicio") { h.tabIndex = -1; h.focus({ preventScroll: true }); }
   }
   Anim.vista(destino);
+  actualizarTiempoReal(destino);
   if (RENDER[destino]) await RENDER[destino](params);
+}
+
+/* ---------------------------------------------------------
+   Tiempo real (issue #18): en "Mi panel" y "Mis pedidos" la lista
+   se actualiza sola cuando se crea o cambia un pedido.
+   --------------------------------------------------------- */
+let cancelarTiempoReal = null;
+function actualizarTiempoReal(destino) {
+  const quiere = destino === "panel" || destino === "mis-pedidos";
+  if (quiere && !cancelarTiempoReal) {
+    let espera = null;
+    cancelarTiempoReal = api.suscribirPedidos((cambio) => {
+      clearTimeout(espera);
+      espera = setTimeout(async () => {   // agrupa varios cambios seguidos en una sola recarga
+        await recargarListaActual();
+        if (cambio.tipo === "INSERT" && estado.vista === "panel") {
+          aviso(`Nuevo pedido asignado${cambio.idpedido ? ` #${cambio.idpedido}` : ""}.`);
+        }
+      }, 400);
+    });
+  } else if (!quiere && cancelarTiempoReal) {
+    cancelarTiempoReal();
+    cancelarTiempoReal = null;
+  }
+  $("#panel-vivo").hidden = !cancelarTiempoReal;
 }
 
 /* ---------------------------------------------------------
@@ -671,7 +700,7 @@ async function adminIndicadores(panel) {
         <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Productos más pedidos</span></div>
         <div class="resumen-body">
           <ol class="ranking">${d.productos_mas_pedidos.map((x) => `<li><span>${esc(x.nombre)}</span><span class="ranking-barra" style="--w:${(x.unidades / maxTop) * 100}%"></span><strong>${x.unidades} u.</strong></li>`).join("") || "<li>Sin ventas aún.</li>"}</ol>
-          ${d.productos_por_reponer.length ? `<h3 class="sub">Por reponer (stock ≤ 5)</h3><ul class="reponer">${d.productos_por_reponer.map((x) => `<li>${esc(x.nombre)} <strong>${x.stock_diario}</strong></li>`).join("")}</ul>` : ""}
+          ${d.productos_por_reponer.length ? `<h2 class="sub">Por reponer (stock ≤ 5)</h2><ul class="reponer">${d.productos_por_reponer.map((x) => `<li>${esc(x.nombre)} <strong>${x.stock_diario}</strong></li>`).join("")}</ul>` : ""}
         </div>
       </div>
     </div>`;
@@ -689,11 +718,12 @@ async function adminProductos(panel) {
         <select id="adm-cat"><option value="">Todas</option>${estado.categorias.map((c) => `<option value="${c.idcategoria}" ${String(c.idcategoria) === String(adminFiltroProd.cat) ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select>
       </label>
       <label class="campo-inline">Buscar <input id="adm-texto" type="search" value="${esc(adminFiltroProd.texto)}" placeholder="Nombre…"></label>
+      <button type="button" class="btn btn-ghost" id="adm-reponer" title="Copia el stock base al stock de hoy (también ocurre solo cada día a las 4:00)">Reponer stock ahora</button>
       <button type="button" class="btn btn-fuego" id="adm-nuevo">+ Nuevo producto</button>
     </div>
     <div class="tabla-wrap">
       <table class="tabla">
-        <thead><tr><th>Producto</th><th>Categoría</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Margen</th><th class="num">Stock hoy</th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+        <thead><tr><th>Producto</th><th>Categoría</th><th class="num">Costo</th><th class="num">Precio</th><th class="num">Margen</th><th class="num">Stock hoy <span class="stock-base">/ base</span></th><th>Estado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
         <tbody>${data.map((p) => {
           const margen = p.precio_venta ? ((p.precio_venta - p.costo_produccion) / p.precio_venta) * 100 : 0;
           return `<tr class="${p.activo ? "" : "inactivo"}">
@@ -702,7 +732,7 @@ async function adminProductos(panel) {
             <td class="num">${moneda(p.costo_produccion)}</td>
             <td class="num">${moneda(p.precio_venta)}</td>
             <td class="num ${margen < 30 ? "bajo" : ""}">${margen.toFixed(0)} %</td>
-            <td class="num ${p.stock_diario <= 5 ? "bajo" : ""}">${p.stock_diario}</td>
+            <td class="num ${p.stock_diario <= 5 ? "bajo" : ""}">${p.stock_diario} <span class="stock-base">/ ${p.stock_base ?? p.stock_diario}</span></td>
             <td>${p.activo ? '<span class="badge badge-entregado">Activo</span>' : '<span class="badge badge-cancelado">Inactivo</span>'}</td>
             <td class="acciones-tabla">
               <button type="button" class="btn-mini" data-editar="${p.idproducto}">Editar</button>
@@ -712,12 +742,29 @@ async function adminProductos(panel) {
         }).join("")}</tbody>
       </table>
     </div>
-    <p class="ayuda">${data.length} productos. El costo de producción y el margen solo los ve el administrador.</p>`;
+    <p class="ayuda">${data.length} productos. El costo de producción y el margen solo los ve el administrador. El stock de hoy vuelve al stock base cada día a las 4:00.</p>`;
 
   $("#adm-cat").addEventListener("change", (e) => { adminFiltroProd.cat = e.target.value; renderAdminTab(); });
   let t = null;
   $("#adm-texto").addEventListener("input", (e) => { clearTimeout(t); t = setTimeout(() => { adminFiltroProd.texto = e.target.value; renderAdminTab().then(() => { const i = $("#adm-texto"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 300); });
   $("#adm-nuevo").addEventListener("click", () => formularioProducto(null));
+  $("#adm-reponer").addEventListener("click", confirmarReponer);
+}
+
+/** Reposición manual del stock (issue #14). */
+function confirmarReponer() {
+  const body = abrirModal("Reponer stock ahora", `
+    <p>El <strong>stock de hoy</strong> de todos los productos activos volverá a su <strong>stock base</strong>. Esto también ocurre solo cada día a las 4:00.</p>
+    <p class="alerta" role="alert" hidden></p>
+    <div class="fila-botones"><button type="button" class="btn btn-fuego" id="si-reponer">Reponer</button><button type="button" class="btn btn-ghost" data-cerrar-modal>Cancelar</button></div>`);
+  $("#si-reponer", body).addEventListener("click", (e) => conBloqueo(e.currentTarget.parentElement, "Reponiendo…", async () => {
+    const { data, error } = await api.reiniciarStock();
+    if (error) { mostrarAlerta($(".alerta", body), error.message); return; }
+    cerrarModal();
+    aviso(`Stock repuesto en ${data} productos.`);
+    destacadosCargados = false;
+    renderAdminTab();
+  }));
 }
 
 $("#admin-panel").addEventListener("click", (e) => {
@@ -752,18 +799,26 @@ function confirmarEliminar(p) {
 }
 
 function formularioProducto(p) {
-  const v = p || { nombre: "", descripcion: "", idcategoria: estado.categorias[0]?.idcategoria, costo_produccion: "", precio_venta: "", stock_diario: 0, bajo_pedido: false, destacado: false, activo: true, imagen_url: "" };
+  const v = p || { nombre: "", descripcion: "", idcategoria: estado.categorias[0]?.idcategoria, costo_produccion: "", precio_venta: "", stock_diario: 0, stock_base: "", bajo_pedido: false, destacado: false, activo: true, imagen_url: "" };
   const body = abrirModal(p ? `Editar: ${p.nombre}` : "Nuevo producto", `
     <form id="form-producto" class="form-producto" novalidate>
       <div class="campo"><label for="fp-nombre">Nombre</label><input id="fp-nombre" name="nombre" required maxlength="80" value="${esc(v.nombre)}"></div>
       <div class="campo"><label for="fp-desc">Descripción</label><textarea id="fp-desc" name="descripcion" rows="2" maxlength="200">${esc(v.descripcion)}</textarea></div>
       <div class="campos-2">
         <div class="campo"><label for="fp-cat">Categoría</label><select id="fp-cat" name="idcategoria">${estado.categorias.map((c) => `<option value="${c.idcategoria}" ${c.idcategoria === v.idcategoria ? "selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></div>
-        <div class="campo"><label for="fp-stock">Stock diario</label><input id="fp-stock" name="stock_diario" type="number" min="0" step="1" inputmode="numeric" value="${esc(v.stock_diario)}"></div>
+        <div class="campo"><label for="fp-stock">Stock de hoy</label><input id="fp-stock" name="stock_diario" type="number" min="0" step="1" inputmode="numeric" value="${esc(v.stock_diario)}"></div>
+        <div class="campo"><label for="fp-base">Stock base (se repone cada día)</label><input id="fp-base" name="stock_base" type="number" min="0" step="1" inputmode="numeric" placeholder="Igual al de hoy" value="${esc(v.stock_base ?? "")}"></div>
         <div class="campo"><label for="fp-costo">Costo de producción (S/)</label><input id="fp-costo" name="costo_produccion" type="number" min="0" step="0.10" inputmode="decimal" value="${esc(v.costo_produccion)}"></div>
         <div class="campo"><label for="fp-precio">Precio de venta (S/)</label><input id="fp-precio" name="precio_venta" type="number" min="0.10" step="0.10" inputmode="decimal" value="${esc(v.precio_venta)}"></div>
       </div>
-      <div class="campo"><label for="fp-img">URL de la imagen (opcional)</label><input id="fp-img" name="imagen_url" type="url" placeholder="https://… o img/archivo.jpg" value="${esc(v.imagen_url)}"></div>
+      <div class="campo"><label for="fp-archivo">Foto del producto</label>
+        <div class="foto-campo">
+          ${img(v.imagen_url, v.respaldo || "img/pan-frances.svg", "", 'class="foto-previa" id="fp-previa" width="72" height="72"')}
+          <div><input id="fp-archivo" name="archivo" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="fp-foto-ayuda">
+            <p class="ayuda" id="fp-foto-ayuda">Al guardar se reduce a 800 px y se convierte a WebP.</p></div>
+        </div>
+      </div>
+      <div class="campo"><label for="fp-img">…o URL de la imagen (opcional)</label><input id="fp-img" name="imagen_url" type="url" placeholder="https://… o img/archivo.jpg" value="${esc(String(v.imagen_url || "").startsWith("data:") ? "" : v.imagen_url)}"></div>
       <div class="checks">
         <label><input type="checkbox" name="bajo_pedido" ${v.bajo_pedido ? "checked" : ""}> Bajo pedido</label>
         <label><input type="checkbox" name="destacado" ${v.destacado ? "checked" : ""}> Destacado en inicio</label>
@@ -773,6 +828,13 @@ function formularioProducto(p) {
       <div class="fila-botones"><button type="submit" class="btn btn-fuego">${p ? "Guardar cambios" : "Crear producto"}</button><button type="button" class="btn btn-ghost" data-cerrar-modal>Cancelar</button></div>
     </form>`);
   const f = $("#form-producto", body);
+  let urlPrevia = null;
+  f.archivo.addEventListener("change", () => {
+    const archivo = f.archivo.files[0];
+    if (urlPrevia) URL.revokeObjectURL(urlPrevia);
+    urlPrevia = archivo ? URL.createObjectURL(archivo) : null;
+    if (urlPrevia) $("#fp-previa", f).src = urlPrevia;
+  });
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     const datos = {
@@ -781,13 +843,25 @@ function formularioProducto(p) {
       costo_produccion: Number(f.costo_produccion.value), precio_venta: Number(f.precio_venta.value),
       bajo_pedido: f.bajo_pedido.checked, destacado: f.destacado.checked, activo: f.activo.checked
     };
+    // Stock base vacío → igual al stock de hoy
+    datos.stock_base = f.stock_base.value.trim() === "" ? datos.stock_diario : Number(f.stock_base.value);
     if (f.imagen_url.value.trim()) datos.imagen_url = f.imagen_url.value.trim();
+    const archivo = f.archivo.files[0];
     // Validación rápida en la interfaz (la definitiva la hace el servidor)
     const alerta = $(".alerta", f);
     if (!datos.nombre) { mostrarAlerta(alerta, "El nombre es obligatorio."); f.nombre.focus(); return; }
     if (!(datos.precio_venta > 0)) { mostrarAlerta(alerta, "El precio de venta debe ser mayor que 0."); f.precio_venta.focus(); return; }
     if (datos.precio_venta < datos.costo_produccion) { mostrarAlerta(alerta, "El precio de venta es menor que el costo: revisa los montos."); f.precio_venta.focus(); return; }
-    conBloqueo(f, "Guardando…", async () => {
+    if (!(Number.isInteger(datos.stock_base) && datos.stock_base >= 0)) { mostrarAlerta(alerta, "El stock base debe ser un número entero mayor o igual a 0."); f.stock_base.focus(); return; }
+    conBloqueo(f, archivo ? "Subiendo foto…" : "Guardando…", async () => {
+      if (archivo) {   // issue #17: foto → WebP → Supabase Storage
+        let foto;
+        try { foto = await prepararFoto(archivo); }
+        catch (err) { mostrarAlerta(alerta, err.message); return; }
+        const subida = await api.subirImagenProducto(foto.blob, foto.extension);
+        if (subida.error) { mostrarAlerta(alerta, subida.error.message); return; }
+        datos.imagen_url = subida.data.url;
+      }
       const { error } = p ? await api.actualizarProducto(p.idproducto, datos) : await api.crearProducto(datos);
       if (error) { mostrarAlerta(alerta, error.message); return; }
       cerrarModal();
@@ -905,6 +979,8 @@ async function iniciar() {
     }
   });
   await refrescarPerfil();
+  // Issue #16: si llegó desde el enlace de "recuperar contraseña", pide la contraseña nueva.
+  api.alRecuperarClave(() => pedirClaveNueva(refrescarPerfil));
   window.addEventListener("hashchange", navegar);
   await navegar();
   Anim.iniciar();

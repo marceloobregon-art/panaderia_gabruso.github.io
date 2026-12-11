@@ -61,6 +61,11 @@ export const obtenerPerfilActual = medir("obtenerPerfilActual", async () => {
   return r;
 });
 
+export const recuperarClave = medir("recuperarClave", impl.recuperarClave);
+export const cambiarClave    = medir("cambiarClave", impl.cambiarClave);
+/** Llama a `fn` si el usuario llega desde el enlace de "recuperar contraseña". */
+export const alRecuperarClave = (fn) => impl.alRecuperarClave(fn);
+
 /* ---------- Catálogo ---------- */
 export const listarCategorias   = medir("listarCategorias", impl.listarCategorias);
 export const listarProductos    = medir("listarProductos", impl.listarProductos);
@@ -68,12 +73,16 @@ export const obtenerProducto    = medir("obtenerProducto", impl.obtenerProducto)
 export const crearProducto      = medir("crearProducto", impl.crearProducto);
 export const actualizarProducto = medir("actualizarProducto", impl.actualizarProducto);
 export const eliminarProducto   = medir("eliminarProducto", impl.eliminarProducto);
+export const reiniciarStock     = medir("reiniciarStock", impl.reiniciarStock);
+export const subirImagenProducto = medir("subirImagenProducto", impl.subirImagenProducto);
 
 /* ---------- Pedidos ---------- */
 export const listarPedidos          = medir("listarPedidos", impl.listarPedidos);
 export const obtenerDetallePedido   = medir("obtenerDetallePedido", impl.obtenerDetallePedido);
 export const listarZonasEnvio       = medir("listarZonasEnvio", impl.listarZonasEnvio);
 export const actualizarEstadoPedido = medir("actualizarEstadoPedido", impl.actualizarEstadoPedido);
+/** Tiempo real: `alCambiar({ tipo, idpedido })` cuando se crea o cambia un pedido. Devuelve la función para dejar de escuchar. */
+export const suscribirPedidos = (alCambiar) => impl.suscribirPedidos(alCambiar);
 
 /* ---------- Equivalentes de RPC (cálculo en el servidor) ---------- */
 export const confirmarPedido = medir("confirmarPedido", impl.confirmarPedido);
