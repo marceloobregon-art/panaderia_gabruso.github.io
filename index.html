@@ -9,7 +9,13 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=Archivo:wdth,wght@75..110,400..800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <!-- Lighthouse (#27): las fuentes ya no bloquean el primer render -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=Archivo:wdth,wght@75..110,400..800&family=JetBrains+Mono:wght@500&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=Archivo:wdth,wght@75..110,400..800&family=JetBrains+Mono:wght@500&display=swap"></noscript>
+  <!-- Lighthouse (#29): la imagen principal (LCP) se pide desde el inicio -->
+  <link rel="preload" as="image" fetchpriority="high"
+        imagesrcset="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&amp;fit=crop&amp;w=480&amp;q=70 480w, https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&amp;fit=crop&amp;w=800&amp;q=70 800w, https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&amp;fit=crop&amp;w=1200&amp;q=70 1200w"
+        imagesizes="(max-width: 900px) 92vw, 640px">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/s13.css">
 </head>
@@ -73,7 +79,7 @@
             <div class="ring" aria-hidden="true"></div>
             <figure class="ventana hero-ventana">
               <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Horno 01 · masa madre</span></div>
-              <img src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1400&q=80" onerror="this.onerror=null;this.src='img/hero-hogaza.svg'" alt="Tres hogazas rústicas recién horneadas con espigas de trigo sobre madera" width="1400" height="980">
+              <img src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&amp;fit=crop&amp;w=800&amp;q=70" srcset="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&amp;fit=crop&amp;w=480&amp;q=70 480w, https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&amp;fit=crop&amp;w=800&amp;q=70 800w, https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&amp;fit=crop&amp;w=1200&amp;q=70 1200w" sizes="(max-width: 900px) 92vw, 640px" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src='img/hero-hogaza.svg'" alt="Tres hogazas rústicas recién horneadas con espigas de trigo sobre madera" width="1400" height="980">
             </figure>
             <img class="flota flota-1" src="img/croissant.svg" alt="" aria-hidden="true" data-depth="1.6">
             <img class="flota flota-2" src="img/trigo.svg" alt="" aria-hidden="true" data-depth="-1.1">
@@ -116,19 +122,19 @@
           </div>
           <div class="proceso-track">
             <article class="paso">
-              <img src="https://images.unsplash.com/photo-1652283321082-72bb2b601abd?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-amasar.svg'" alt="Manos amasando una bola de masa sobre la mesa enharinada" loading="lazy" width="400" height="400">
+              <img src="https://images.unsplash.com/photo-1652283321082-72bb2b601abd?auto=format&amp;fit=crop&amp;w=600&amp;q=70" onerror="this.onerror=null;this.src='img/proceso-amasar.svg'" alt="Manos amasando una bola de masa sobre la mesa enharinada" loading="lazy" width="400" height="400">
               <div><p class="paso-num">01</p><h3>Elige</h3><p>Explora el catálogo por categoría y agrega al carrito lo que quieras llevar.</p></div>
             </article>
             <article class="paso">
-              <img src="https://images.unsplash.com/photo-1767065887251-a3fba481c3cf?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-fermentar.svg'" alt="Dos panes fermentando en cestas de mimbre" loading="lazy" width="400" height="400">
+              <img src="https://images.unsplash.com/photo-1767065887251-a3fba481c3cf?auto=format&amp;fit=crop&amp;w=600&amp;q=70" onerror="this.onerror=null;this.src='img/proceso-fermentar.svg'" alt="Dos panes fermentando en cestas de mimbre" loading="lazy" width="400" height="400">
               <div><p class="paso-num">02</p><h3>Confirma</h3><p>Confirmas el pedido. Desde 12 unidades o con tortas bajo pedido tienes 10% de descuento.</p></div>
             </article>
             <article class="paso">
-              <img src="https://images.unsplash.com/photo-1560427183-4efd29c38997?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-hornear.svg'" alt="Panadero sacando pan del horno" loading="lazy" width="400" height="400">
+              <img src="https://images.unsplash.com/photo-1560427183-4efd29c38997?auto=format&amp;fit=crop&amp;w=600&amp;q=70" onerror="this.onerror=null;this.src='img/proceso-hornear.svg'" alt="Panadero sacando pan del horno" loading="lazy" width="400" height="400">
               <div><p class="paso-num">03</p><h3>Cotiza y paga</h3><p>Eliges tu zona, ves el costo de envío y pagas en la misma web.</p></div>
             </article>
             <article class="paso">
-              <img src="https://images.unsplash.com/photo-1605002619349-82dce91bcee0?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/proceso-entregar.svg'" alt="Pan recién horneado en una bolsa de papel" loading="lazy" width="400" height="400">
+              <img src="https://images.unsplash.com/photo-1605002619349-82dce91bcee0?auto=format&amp;fit=crop&amp;w=600&amp;q=70" onerror="this.onerror=null;this.src='img/proceso-entregar.svg'" alt="Pan recién horneado en una bolsa de papel" loading="lazy" width="400" height="400">
               <div><p class="paso-num">04</p><h3>Recibe</h3><p>Un operador prepara tu pedido y lo despacha. Sigues el estado en "Mis pedidos".</p></div>
             </article>
           </div>
@@ -143,7 +149,7 @@
             <p>Las tortas y bocaditos se hacen bajo pedido. Desde 12 unidades o con tortas bajo pedido, el descuento se aplica solo al confirmar.</p>
             <a class="btn btn-fuego" href="#/catalogo?cat=4" data-cursor="Ir">Ver tortas y bocaditos</a>
           </div>
-          <img class="promo-img" src="https://images.unsplash.com/photo-1517427294546-5aa121f68e8a?auto=format&fit=crop&w=900&q=80" onerror="this.onerror=null;this.src='img/torta-chocolate.svg'" alt="Tajada de torta de chocolate" loading="lazy" width="400" height="400">
+          <img class="promo-img" src="https://images.unsplash.com/photo-1517427294546-5aa121f68e8a?auto=format&amp;fit=crop&amp;w=600&amp;q=70" onerror="this.onerror=null;this.src='img/torta-chocolate.svg'" alt="Tajada de torta de chocolate" loading="lazy" width="400" height="400">
         </div>
       </section>
 
@@ -156,7 +162,7 @@
           </div>
           <figure class="nosotros-foto ventana">
             <div class="ventana-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desde el horno</span></div>
-            <img src="https://images.unsplash.com/photo-1608198093002-ad4e005484ec?auto=format&fit=crop&w=1000&q=80" onerror="this.onerror=null;this.src='img/pan-frances.svg'" alt="Canasta con panes artesanales variados" loading="lazy" width="1000" height="667">
+            <img src="https://images.unsplash.com/photo-1608198093002-ad4e005484ec?auto=format&amp;fit=crop&amp;w=720&amp;q=70" onerror="this.onerror=null;this.src='img/pan-frances.svg'" alt="Canasta con panes artesanales variados" loading="lazy" width="1000" height="667">
           </figure>
           <dl class="datos">
             <div><dt>Dónde estamos</dt><dd>Santa María del Valle, Huánuco</dd></div>
@@ -372,7 +378,7 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p class="footer-grande" aria-hidden="true">GABRUSO</p>
+      <p class="footer-grande" aria-hidden="true" data-texto="GABRUSO"></p>
       <div class="footer-inner">
         <p><strong>Gabruso Panadería</strong><br>Santa María del Valle, Huánuco</p>
         <p>Proyecto académico de Desarrollo de Aplicaciones Web<br>Facultad de Ingeniería Industrial, UNMSM. Grupo 6, “Los chambeadores”.</p>

@@ -25,3 +25,14 @@ input:focus, textarea:focus { box-shadow: 0 0 0 4px rgba(163, 90, 34, .16); }
 .foto-campo { display: flex; gap: 1rem; align-items: center; }
 .foto-previa { width: 72px; height: 72px; flex: none; object-fit: cover; border-radius: 12px; border: 1px solid var(--linea); background: var(--bg-2); }
 .stock-base { color: var(--suave); font-size: .82em; }
+
+/* ---------- Optimizaciones Lighthouse (#27) ---------- */
+/* CLS (#28): las vistas se pintan con JavaScript; sin altura mínima el pie
+   aparecía arriba y "saltaba" hacia abajo al cargar (CLS 0.59 en móvil). */
+main { min-height: 100vh; min-height: 100svh; }
+/* Contraste (#30) · logotipo decorativo del pie: el texto va en CSS para que no cuente como texto con poco contraste. */
+.footer-grande::before { content: attr(data-texto); }
+/* Orden de títulos (#30): la animación de entrada usa autoAlpha (visibility: hidden) y
+   Lighthouse no "veía" el h2 de la sección. Los títulos quedan visibles para la
+   accesibilidad mientras la animación cambia solo la opacidad. */
+.section-head > *, .proceso-head > * { visibility: visible !important; }

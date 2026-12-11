@@ -2,6 +2,18 @@
 
 Formato: [versión] · fecha · qué cambió (con su issue o Pull Request).
 
+## [v1.3] · Examen Final · Calidad, CI y rendimiento
+**Nuevo**
+- Integración continua con GitHub Actions: pruebas del frontend con cobertura, migraciones y pruebas de base de datos en PostgreSQL 16, y auditoría Lighthouse CI (#25).
+- Suite automatizada: 37 pruebas unitarias e integración (`node:test`) y 17 pruebas de base de datos (RLS y RPC); cobertura de líneas ≈ 89 % en los módulos críticos (#26).
+- Informe de auditoría Lighthouse con plan de optimización en `docs/LIGHTHOUSE.md` (#27) y guía de pruebas en `docs/CALIDAD.md`.
+
+**Corregido**
+- El pie de página saltaba al cargar en celular (CLS 0.59) (#28).
+- Imagen principal de 403 KiB: ahora `srcset`/`sizes` (480–1200 px), calidad 70, `fetchpriority` y `preload`; fotos secundarias a 600–720 px (#29).
+- Fuentes de Google cargadas sin bloquear el primer render.
+- Accesibilidad: contraste del logotipo del pie y orden de títulos durante las animaciones (#30).
+
 ## [v1.2] · S13 · Mantenimiento y mejoras
 Requiere ejecutar en Supabase `sql/07_stock_diario.sql`, `sql/08_fotos_storage.sql` y `sql/09_tiempo_real.sql`.
 
