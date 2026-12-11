@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..600&family=Archivo:wdth,wght@75..110,400..800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/s13.css">
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -186,6 +187,7 @@
         </div>
 
         <p id="catalogo-estado" class="catalogo-estado" aria-live="polite"></p>
+        <h2 class="sr-only">Productos</h2>
         <div id="catalogo-grid" class="grid-productos"></div>
       </div>
     </section>
@@ -198,7 +200,7 @@
           <p>Con tu cuenta puedes comprar, cotizar el envío, pagar y seguir tus pedidos.</p>
           <p class="aviso-sutil" id="ingresar-motivo" hidden></p>
           <details class="cuentas-prueba" open>
-            <summary>Usuarios de prueba (modo simulado)</summary>
+            <summary>Usuarios de prueba</summary>
             <p>Contraseña de todos: <code>gabruso123</code></p>
             <ul>
               <li><button type="button" class="link" data-prueba="cliente@gabruso.pe">cliente@gabruso.pe</button> · Cliente</li>
@@ -210,11 +212,12 @@
 
         <div class="ventana tarjeta-auth">
           <div class="pestanas" role="tablist" aria-label="Ingresar o crear cuenta">
-            <button type="button" role="tab" id="tab-ingreso" aria-controls="form-ingreso" aria-selected="true">Ingresar</button>
-            <button type="button" role="tab" id="tab-registro" aria-controls="form-registro" aria-selected="false" tabindex="-1">Crear cuenta</button>
+            <button type="button" role="tab" id="tab-ingreso" aria-controls="panel-ingreso" aria-selected="true">Ingresar</button>
+            <button type="button" role="tab" id="tab-registro" aria-controls="panel-registro" aria-selected="false" tabindex="-1">Crear cuenta</button>
           </div>
 
-          <form id="form-ingreso" class="form-body" role="tabpanel" aria-labelledby="tab-ingreso" novalidate>
+          <div id="panel-ingreso" role="tabpanel" aria-labelledby="tab-ingreso">
+          <form id="form-ingreso" class="form-body" aria-labelledby="tab-ingreso" novalidate>
             <div class="campo">
               <label for="ing-correo">Correo</label>
               <input id="ing-correo" name="correo" type="email" autocomplete="email" required>
@@ -225,9 +228,12 @@
             </div>
             <p class="alerta" role="alert" hidden></p>
             <button type="submit" class="btn btn-fuego btn-block">Ingresar</button>
+            <p class="link-olvide"><button type="button" class="link" id="btn-olvide">¿Olvidaste tu contraseña?</button></p>
           </form>
+          </div>
 
-          <form id="form-registro" class="form-body" role="tabpanel" aria-labelledby="tab-registro" novalidate hidden>
+          <div id="panel-registro" role="tabpanel" aria-labelledby="tab-registro" hidden>
+          <form id="form-registro" class="form-body" aria-labelledby="tab-registro" novalidate>
             <div class="campo">
               <label for="reg-nombre">Nombre</label>
               <input id="reg-nombre" name="nombre" type="text" autocomplete="name" required>
@@ -243,6 +249,19 @@
             </div>
             <p class="alerta" role="alert" hidden></p>
             <button type="submit" class="btn btn-fuego btn-block">Crear cuenta</button>
+          </form>
+          </div>
+
+          <form id="form-recuperar" class="form-body" aria-labelledby="recuperar-titulo" novalidate hidden>
+            <h2 id="recuperar-titulo" class="h-form">Recuperar contraseña</h2>
+            <p class="ayuda">Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.</p>
+            <div class="campo">
+              <label for="rec-correo">Correo</label>
+              <input id="rec-correo" name="correo" type="email" autocomplete="email" required>
+            </div>
+            <p class="alerta" role="alert" hidden></p>
+            <button type="submit" class="btn btn-fuego btn-block">Enviar enlace</button>
+            <p class="link-olvide"><button type="button" class="link" id="btn-volver-ingreso">Volver a ingresar</button></p>
           </form>
         </div>
       </div>
@@ -299,7 +318,8 @@
       <div class="wrap">
         <div class="section-head">
           <h1 id="panel-titulo" class="h-vista">Mi <em>panel</em></h1>
-          <p>Órdenes que te asignaron: verifica disponibilidad, cotiza el envío y actualiza el despacho.</p>
+          <p>Órdenes que te asignaron: verifica disponibilidad, cotiza el envío y actualiza el despacho.
+            <span class="en-vivo" id="panel-vivo" hidden title="La lista se actualiza sola cuando llega o cambia un pedido">En vivo</span></p>
         </div>
         <div class="kpis" id="panel-kpis"></div>
         <div class="filtros filtros-simples" id="panel-filtros" role="group" aria-label="Filtrar por estado"></div>
