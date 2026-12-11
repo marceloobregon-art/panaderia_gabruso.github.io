@@ -3,7 +3,7 @@
 Proyecto de Desarrollo de Aplicaciones Web, FII UNMSM.
 HTML5 semántico, CSS3 (Grid/Flexbox, responsive) y JavaScript ES6 con módulos. Sin frameworks ni backend propio. Animaciones con GSAP 3 + ScrollTrigger (CDN).
 
-**Estado actual:** la app funciona de punta a punta con una **capa de datos simulada (mock)** que imita a Supabase. La conexión real (Auth, PostgREST, RPC, RLS) la hace otro integrante reemplazando **un solo archivo**: `js/data/api.supabase.js`. La interfaz no se toca.
+**Estado actual:** la app funciona en dos modos con la misma interfaz: **mock** (datos simulados en el navegador, para desarrollar sin internet) y **Supabase** (base de datos real PostgreSQL con Auth/JWT, RLS y funciones RPC). Se cambia con `USE_MOCK` en `js/config.js`. Los scripts de la base de datos están en `sql/`.
 
 ---
 
@@ -66,7 +66,16 @@ panaderia-gabruso/
     └── data/
         ├── api.js        ÚNICO punto de acceso a datos (la UI solo importa de aquí)
         ├── api.mock.js   Implementación simulada (latencia, errores, RLS simulada, localStorage)
+        ├── api.supabase.js Implementación real con supabase-js (mismas funciones y firmas)
         └── seed.js       8 categorías, 22 productos, 5 zonas, 4 usuarios, pedidos de 7 días
+sql/
+├── 01_esquema.sql        Tablas, llaves foráneas, CHECK e índices
+├── 02_datos.sql          Catálogo inicial (mismo que el mock)
+├── 03_seguridad.sql      es_admin(), mi_idoperador(), trigger de perfiles, RLS y privilegios por columna
+├── 04_rpc.sql            confirmar_pedido, cotizar_envio, pagar_pedido, cambiar_estado_pedido,
+│                         listar_pedidos, detalle_pedido, costos_productos, obtener_indicadores
+└── 05_rol_operador.sql   Roles de los usuarios de prueba y pedidos demo
+docs/                     Material de mantenimiento (S12-S13): backlog, Git Flow, SDLC
 ```
 
 Reglas de la arquitectura:
@@ -93,18 +102,18 @@ Reglas de la arquitectura:
 | `crearProducto(producto)` | `db.from("productos").insert(producto).select().single()` | POST `/rest/v1/productos` | Admin (`es_admin()`) |
 | `actualizarProducto(id, cambios)` | `db.from("productos").update(cambios).eq("idproducto", id)` | PATCH `/rest/v1/productos?idproducto=eq.{id}` | Admin (`es_admin()`) |
 | `eliminarProducto(id)` | `db.from("productos").delete().eq("idproducto", id)` | DELETE `/rest/v1/productos?idproducto=eq.{id}` | Admin (`es_admin()`) |
-| `listarPedidos()` | `db.from("pedidos").select("*, zonas_envio(nombre)").order("fecha_pedido", { ascending: false })` | GET `/rest/v1/pedidos` | Cliente: propios · Operador: asignados · Admin: todos |
-| `obtenerDetallePedido(id)` | `db.from("pedidos").select("*, zonas_envio(*), pedido_detalle(*, productos(nombre, imagen_url))").eq("idpedido", id).single()` | GET `/rest/v1/pedidos` y `/pedido_detalle` | Igual que `listarPedidos` |
+| `listarPedidos()` | `db.rpc("listar_pedidos")` (incluye cliente, operador, zona y unidades) | POST `/rest/v1/rpc/listar_pedidos` | Cliente: propios · Operador: asignados · Admin: todos |
+| `obtenerDetallePedido(id)` | `db.rpc("detalle_pedido", { p_idpedido })` | POST `/rest/v1/rpc/detalle_pedido` | Igual que `listarPedidos` |
 | `listarZonasEnvio()` | `db.from("zonas_envio").select("*")` | GET `/rest/v1/zonas_envio` | Todos |
 | `confirmarPedido(carrito, { notas })` | `db.rpc("confirmar_pedido", { p_items, p_notas })` | POST `/rest/v1/rpc/confirmar_pedido` | Autenticado |
 | `cotizarEnvio(idpedido, idzona)` | `db.rpc("cotizar_envio", { p_idpedido, p_idzona })` | POST `/rest/v1/rpc/cotizar_envio` | Operador asignado, admin y dueño |
 | `pagarPedido(idpedido, metodo_pago)` | `db.rpc("pagar_pedido", { p_idpedido, p_metodo })` | POST `/rest/v1/rpc/pagar_pedido` | Dueño y admin |
-| `actualizarEstadoPedido(idpedido, estado)` | `db.from("pedidos").update({ estado }).eq("idpedido", id)` | PATCH `/rest/v1/pedidos?idpedido=eq.{id}` | Operador asignado y admin (cliente solo cancela antes de pagar) |
-| `obtenerIndicadores()` | Vistas SQL (ventas del día, productos más pedidos, ticket promedio, margen) | GET `/rest/v1/{vista}` | Admin |
+| `actualizarEstadoPedido(idpedido, estado)` | `db.rpc("cambiar_estado_pedido", { p_idpedido, p_estado })` | POST `/rest/v1/rpc/cambiar_estado_pedido` | Operador asignado y admin (cliente solo cancela antes de pagar) |
+| `obtenerIndicadores()` | `db.rpc("obtener_indicadores")` | POST `/rest/v1/rpc/obtener_indicadores` | Admin |
 | `obtenerMonitoreo()` | Ya implementada en `api.js` (mide todas las llamadas); no depende del backend | — | Admin (vista) |
 | `herramientasMock` | Solo existe en modo mock (`null` con Supabase) | — | — |
 
-### Reglas que hoy calcula el mock y en producción viven en PostgreSQL
+### Reglas de negocio (en Supabase viven en `sql/04_rpc.sql`; el mock las imita)
 - **Subtotal:** con el `precio_venta` de la base de datos, nunca con precios enviados por el navegador.
 - **Descuento por volumen:** 10% si el pedido tiene 12 unidades o más, o si incluye un producto con `bajo_pedido = true` (tortas y bocaditos). Configurable en `REGLAS` (`js/config.js`).
 - **Stock:** `confirmar_pedido` valida y descuenta `stock_diario` de forma atómica; cancelar un pedido devuelve el stock.
@@ -113,10 +122,10 @@ Reglas de la arquitectura:
 - **Estados:** `pendiente` → `cotizado` → `pagado` → `en_preparacion` → `entregado` (y `cancelado`).
 
 ### Columnas que usa la interfaz
-Compárenlas con `01_esquema.sql`. Si alguna se llama distinto, ajusten solo `api.supabase.js` (por ejemplo con alias en el `select`).
+Son las de `sql/01_esquema.sql`. Si cambian alguna, ajusten solo `api.supabase.js` (por ejemplo con alias en el `select`).
 
 - **categorias:** `idcategoria, nombre, descripcion`
-- **productos:** `idproducto, idcategoria, nombre, descripcion, costo_produccion, precio_venta, stock_diario, imagen_url, bajo_pedido, destacado, activo` (`respaldo` es solo del mock: ruta de la ilustración local)
+- **productos:** `idproducto, idcategoria, nombre, descripcion, costo_produccion, precio_venta, stock_diario, imagen_url, respaldo, bajo_pedido, destacado, activo` (`respaldo`: ruta de la ilustración local si la foto no carga)
 - **perfiles:** `id, correo, nombre, rol ('cliente' | 'operador' | 'admin')`
 - **pedidos:** `idpedido, idcliente, idoperador, idzona, estado, subtotal, descuento, costo_envio, total, metodo_pago, fecha_pedido, fecha_pago, notas`
 - **pedido_detalle:** `iddetalle, idpedido, idproducto, cantidad, precio_unitario, subtotal`
@@ -126,22 +135,53 @@ Los resultados con relación (`categorias(nombre)`, `zonas_envio(nombre)`, `pedi
 
 ---
 
-## 4. Checklist para quien conecte Supabase
+## 4. Conectar Supabase (S9-S11)
 
-1. [ ] Ejecutar los scripts SQL (`01_esquema.sql` … `05_rol_operador.sql`) en el proyecto de Supabase.
-2. [ ] Crear `js/data/api.supabase.js` con **las mismas funciones y firmas** que `api.mock.js`, devolviendo siempre `{ data, error }` y traduciendo los errores al español (ver los `code` que usa el mock: `42501` sin permiso, `PGRST116` no encontrado, `23503` llave foránea, `P0001` regla de negocio).
-3. [ ] Crear el cliente con la **clave pública** (`sb_publishable_...`). Nunca la `service_role` en el frontend.
-4. [ ] En `js/data/api.js`: descomentar `import * as supabase from "./api.supabase.js"` y cambiar `const impl = USE_MOCK ? mock : supabase`.
-5. [ ] En `js/config.js`: `USE_MOCK = false`.
-6. [ ] Mover los cálculos de pedido a las funciones RPC `confirmar_pedido`, `cotizar_envio` y `pagar_pedido` (subtotal, descuento por volumen, tarifa de envío, descuento de stock), de forma atómica.
-7. [ ] Activar **RLS** en todas las tablas con `es_admin()`, `mi_idoperador()` y `auth.uid()`; ocultar `costo_produccion` a clientes y operadores.
-8. [ ] Trigger que crea el perfil con rol `cliente` al registrarse.
-9. [ ] Probar los 3 roles con la misma interfaz (los usuarios de prueba del mock no existen en Supabase: crearlos).
-10. [ ] Retirar o ignorar `seed.js` y `herramientasMock` (con `USE_MOCK = false` quedan inactivos).
+### 4.1 Crear el proyecto (una sola vez)
+1. Entra a [supabase.com](https://supabase.com) → *Start your project* (puedes ingresar con tu cuenta de GitHub). Plan gratuito.
+2. *New project*: nombre `gabruso`, una contraseña de base de datos (guárdala), región **South America (São Paulo)** por cercanía a Lima.
+3. Espera 1 a 2 minutos a que termine de crearse.
 
-Buscar `TODO(SUPABASE)` en el proyecto lista todos los puntos a reemplazar.
+### 4.2 Crear la base de datos
+En **SQL Editor → New query**, pega y ejecuta (**Run**) cada archivo de `sql/` **en orden**:
 
----
+1. `01_esquema.sql` → tablas
+2. `02_datos.sql` → catálogo
+3. `03_seguridad.sql` → RLS, roles y trigger de perfiles
+4. `04_rpc.sql` → funciones de pedidos e indicadores
+5. Crea los usuarios de prueba en **Authentication → Users → Add user → Create new user** (marca *Auto Confirm User*), contraseña `gabruso123`: `cliente@gabruso.pe`, `operador@gabruso.pe`, `operador2@gabruso.pe`, `admin@gabruso.pe`.
+6. `05_rol_operador.sql` → les asigna su rol y crea pedidos demo. Al final debe mostrar los 4 usuarios con su rol.
+
+> Volver a ejecutar `01_esquema.sql` **borra todo** (incluidos pedidos). Después hay que correr 02, 03, 04 y 05 de nuevo.
+
+### 4.3 Configurar el registro de usuarios
+**Authentication → Sign In / Providers → Email**: para el proyecto de clase conviene **desactivar "Confirm email"**, así quien se registra entra de inmediato. Si lo dejas activo, la app muestra "Te enviamos un correo para confirmarla" y el usuario debe confirmar antes de ingresar.
+
+### 4.4 Conectar la página
+1. En Supabase: botón **Connect** (arriba) o **Project Settings → API Keys**. Copia la **Project URL** y la **clave pública** (`sb_publishable_...` o *anon public*).
+2. En `js/config.js`: pega los valores en `SUPABASE_URL` y `SUPABASE_KEY` y cambia `USE_MOCK = false`.
+3. Prueba con los 3 roles en local (`python -m http.server 8000`) o directamente en la página de GitHub Pages.
+4. **Intranet → Monitoreo** debe decir *Modo de datos: Supabase*.
+
+> La clave pública **sí** se puede subir a GitHub: solo permite lo que las políticas RLS dejan. La clave `secret` / `service_role` **nunca** va en el frontend.
+
+### 4.5 Cómo queda la seguridad (JWT + RLS)
+- **Autenticación:** Supabase Auth valida correo y contraseña y entrega un **JWT** firmado. `supabase-js` lo guarda, lo renueva solo y lo manda en cada petición (`Authorization: Bearer ...`).
+- **Autorización:** PostgreSQL lee el JWT (`auth.uid()`) y las políticas **RLS** filtran las filas: el cliente solo ve sus pedidos, el operador los asignados y el admin todos.
+- **Rol:** vive en la tabla `perfiles`. Al registrarse, un trigger crea el perfil siempre como `cliente`. El usuario puede cambiar su nombre, **no** su rol (privilegio por columna).
+- **Costos ocultos:** clientes y visitantes no pueden leer `costo_produccion` (privilegio por columna). El admin lo obtiene con `costos_productos()`.
+- **Pedidos:** nadie escribe directamente en `pedidos`. Todo pasa por funciones RPC que validan stock, calculan precios, descuentos y envío en el servidor y descuentan stock en una sola transacción.
+
+### 4.6 Optimización
+- Fotos con `auto=format` de Unsplash: el CDN entrega **WebP/AVIF** según el navegador; `loading="lazy"` en el catálogo; ilustraciones SVG locales como respaldo.
+- Índices en llaves foráneas y en `fecha_pedido`; `listar_pedidos()` trae pedidos, cliente, operador y unidades en **una sola petición**.
+- En modo Supabase no se descarga el mock (y viceversa): `api.js` importa solo la implementación que se usa.
+
+### 4.7 Diferencias con el mock
+- `actualizarEstadoPedido` usa la función `cambiar_estado_pedido` (valida transiciones y devuelve stock al cancelar), en vez de un `update` directo.
+- `listarPedidos` y `obtenerDetallePedido` usan las funciones `listar_pedidos` y `detalle_pedido`, porque RLS no deja que un cliente lea el perfil del operador (y viceversa) con un `select` con relaciones.
+- Los indicadores de ventas y margen usan los últimos 7 días en hora de Lima.
+- "Simular falla" y "Restablecer datos de prueba" solo existen en modo mock.
 
 ## 5. Publicar en GitHub Pages
 
